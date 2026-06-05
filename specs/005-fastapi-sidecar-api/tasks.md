@@ -31,7 +31,7 @@ description: "Task list for FastAPI Sidecar API feature implementation"
 
 - [ ] T001 Add fastapi and uvicorn dependencies to backend/pyproject.toml
 - [ ] T002 Create backend/api/__init__.py with module docstring
-- [ ] T003 Create backend/api/schemas/__init__.py with package export
+- [ ] T003 Create backend/api/schemas/__init__.py and backend/api/services/__init__.py with package exports
 
 ---
 
@@ -42,7 +42,7 @@ description: "Task list for FastAPI Sidecar API feature implementation"
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
 - [ ] T004 Create Pydantic response schemas in backend/api/schemas/responses.py: PredictionResponse, DreamResponse, WalkForwardReportResponse, TrainingStatusResponse, HealthResponse, StatsResponse, ProvenanceResponse, ErrorResponse
-- [ ] T005 [P] Implement MLService class in backend/api/routers/predict.py: carga bajo demanda del modelo, detección de datos nuevos (FR-010), entrenamiento asíncrono en thread separado con estado compartido (threading.Lock), polling de progreso
+- [ ] T005 [P] Implement MLService class in backend/api/services/ml_service.py: carga bajo demanda del modelo, detección de datos nuevos (FR-010), entrenamiento asíncrono en thread separado con estado compartido (threading.Lock), polling de progreso
 
 **Checkpoint**: Foundation ready — servicio ML y schemas listos
 
@@ -56,7 +56,7 @@ description: "Task list for FastAPI Sidecar API feature implementation"
 
 ### Implementation for User Story 1
 
-- [ ] T006 [US1] Implement GET /api/py/predict endpoint in backend/api/routers/predict.py: acepta method y top como query params, delega en MLService, devuelve 200 con PredictionResponse o 202 con Location: /api/py/training/status
+- [ ] T006 [US1] Implement GET /api/py/predict endpoint in backend/api/routers/predict.py: acepta method y top como query params, delega en MLService (services/ml_service.py), devuelve 200 con PredictionResponse (incluyendo disclaimer FR-008 / Principio IV) o 202 con Location: /api/py/training/status
 - [ ] T007 [US1] Implement GET /api/py/training/status endpoint in backend/api/routers/predict.py: devuelve TrainingStatusResponse con progreso actual del entrenamiento asíncrono
 - [ ] T008 [US1] Create backend/api/main.py with FastAPI app: CORS middleware configurado para localhost:3000 (FR-011), inclusión de routers, lifespan handler para startup/shutdown
 

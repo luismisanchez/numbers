@@ -53,6 +53,9 @@ backend/
 ├── api/
 │   ├── __init__.py          # NUEVO: módulo FastAPI
 │   ├── main.py              # NUEVO: app FastAPI, router mounting, startup
+│   ├── services/
+│   │   ├── __init__.py      # NUEVO
+│   │   └── ml_service.py    # NUEVO: MLService (carga bajo demanda, training async)
 │   ├── routers/
 │   │   ├── __init__.py
 │   │   ├── predict.py       # NUEVO: /predict, /training/status
