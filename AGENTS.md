@@ -7,5 +7,5 @@ This version has breaking changes — APIs, conventions, and file structure may 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/007-ml-dashboard-redesign/plan.md
+at specs/008-frankenstein-ml-features/spec.md
 <!-- SPECKIT END -->
