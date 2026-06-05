@@ -33,9 +33,10 @@
 
 - [ ] **Statistical Foundation**: Does this change adhere to LLN, CLT, or Regression to the Mean? (Principle I)
 - [ ] **Historical Alignment**: Are weights calibrated against empirical historical frequency? (Principle II)
-- [ ] **Realistic Zone**: Does this avoid overfitting by targeting the 25-35 point range? (Principle III)
+- [ ] **Overfitting Prevention**: Does this avoid overfitting? Is the bias-variance tradeoff considered? Are new parameters justified with generalization evidence? (Principle III)
 - [ ] **Responsible Disclosure**: Does this change maintain or enhance the mandatory disclaimer? (Principle IV)
-- [ ] **Validation Protocol**: Is there a plan to run `analyze_history.js` to verify the impact? (Principle V)
+- [ ] **Formal Validation**: Does the plan include train/test splits, MAE/distribution metrics, and baseline comparison? (Principle V)
+- [ ] **Data Integrity**: Are data sources documented? Are missing values and type validation accounted for? (Principle VI)
 
 ## Project Structure
 

@@ -90,6 +90,7 @@
 - **FR-004**: System MUST [data requirement, e.g., "persist user preferences"]
 - **FR-005**: System MUST [behavior, e.g., "log all security events"]
 - **FR-006 (Constitution)**: System MUST display the mandatory disclaimer regarding randomness and responsible gaming (Principle IV).
+- **FR-007 (Constitution)**: All data sources used for analysis MUST have documented provenance — source URL, retrieval date, and parsing method (Principle VI).
 
 *Example of marking unclear requirements:*
 

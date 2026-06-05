@@ -93,8 +93,9 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] T014 [US1] Implement [Service] in src/services/[service].py (depends on T012, T013)
 - [ ] T015 [US1] Implement [endpoint/feature] in src/[location]/[file].py
 - [ ] T016 [US1] Add validation and error handling
-- [ ] T017 [US1] Run `analyze_history.js` to validate algorithm impact (Principle V)
+- [ ] T017 [US1] Run validation pipeline with train/test split and MAE/distribution metrics (Principle V)
 - [ ] T018 [US1] Verify disclaimer visibility and compliance (Principle IV)
+- [ ] T019 [US1] Document data provenance and validate data types/schema (Principle VI)
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
