@@ -63,7 +63,12 @@ def load_model_version_info(path: str) -> Optional[dict[str, Any]]:
         return None
     try:
         with open(path, "rb") as f:
-            model = pickle.load(f)
+            obj = pickle.load(f)
+        # obj can be a model directly, or a tuple (model, report)
+        if isinstance(obj, tuple):
+            model = obj[0]
+        else:
+            model = obj
         n_draws = getattr(model, "n_draws_", None)
         return {"n_draws": n_draws}
     except Exception:

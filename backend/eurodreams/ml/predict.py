@@ -59,7 +59,7 @@ def predict_combination(
     top_n: int = 1,
     min_improvement: float = 0.5,
     on_progress: Optional[callable] = None,
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], Any]:
     """Predict the next draw combination.
 
     Args:
@@ -69,13 +69,15 @@ def predict_combination(
         on_progress: Optional callback(current, total) for training progress.
 
     Returns:
-        List of dicts with keys: numbers, confidence, method, total_score (engine only).
+        Tuple of (results, report) where:
+        - results: List of dicts with keys: numbers, confidence, method, total_score
+        - report: WalkForwardReport or None (for engine method)
 
     Raises:
         DataError: If database is missing or has insufficient data.
     """
     if method == "engine":
-        return _predict_engine(top_n)
+        return _predict_engine(top_n), None
 
     # Temporal method
     df = load_history()
@@ -90,10 +92,24 @@ def predict_combination(
 
     # Check if retrain is needed
     if _needs_retrain(df_sorted):
+        if on_progress:
+            on_progress(0, 1)
         model = train_temporal_model(df_sorted, on_progress=on_progress)
         save_model(model, MODEL_PATH)
+        if on_progress:
+            print("\n📊 Ejecutando validación walk-forward (paralelizada)...")
+        report = walk_forward_validation(df_sorted, n_jobs=4)
+        save_model((model, report), MODEL_PATH)
     else:
-        model = load_model(MODEL_PATH)
+        try:
+            model, report = load_model(MODEL_PATH)  # tuple (model, report)
+        except (TypeError, ValueError, EOFError):
+            # Backward compat: old model was just the model, no report
+            if on_progress:
+                print("\n📊 Ejecutando validación walk-forward por primera vez...")
+            model = load_model(MODEL_PATH)
+            report = walk_forward_validation(df_sorted, n_jobs=4)
+            save_model((model, report), MODEL_PATH)
 
     # Build features for the next draw using fast vectorized approach
     # Use ALL known draws to predict draw N+1 (which hasn't happened yet)
@@ -180,7 +196,7 @@ def predict_combination(
                 "method": "temporal",
             })
 
-    return results
+    return results, report
 
 
 def _predict_engine(top_n: int = 1) -> list[dict[str, Any]]:

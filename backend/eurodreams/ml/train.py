@@ -337,7 +337,8 @@ def train_temporal_model(
         on_progress(total // 2, total)
 
     model = MultiOutputClassifier(
-        RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42, n_jobs=-1)
+        RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42, n_jobs=1),
+        n_jobs=-1,  # parallelize 40 outputs across all cores
     )
     model.fit(X, y)
     model.n_draws_ = len(df_sorted)

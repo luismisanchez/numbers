@@ -296,7 +296,7 @@ def _run_predict_temporal(args: argparse.Namespace, df: Any, quiet: bool = False
         print("🧠 Entrenando modelo temporal...")
 
     try:
-        results = predict_combination(
+        results, report = predict_combination(
             method="temporal",
             top_n=args.top,
             min_improvement=args.min_improvement,
@@ -308,13 +308,6 @@ def _run_predict_temporal(args: argparse.Namespace, df: Any, quiet: bool = False
 
     # Dream number
     dream, dream_conf = predict_dream(df)
-
-    # Walk-forward report
-    if not quiet:
-        print("\n📊 Ejecutando validación walk-forward...")
-    report = get_walk_forward_report(
-        on_progress=on_progress if not quiet else None,
-    )
 
     if quiet:
         # Minimal output for --compare mode
@@ -380,7 +373,7 @@ def _run_predict_engine(args: argparse.Namespace, quiet: bool = False) -> None:
     """Run engine-based prediction and display results."""
     from eurodreams.ml.predict import predict_combination
 
-    results = predict_combination(method="engine", top_n=args.top)
+    results, _ = predict_combination(method="engine", top_n=args.top)
 
     if quiet:
         if results:

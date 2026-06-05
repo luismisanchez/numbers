@@ -84,23 +84,134 @@ def _count_matches(predicted: np.ndarray, df: pd.DataFrame, idx: int) -> int:
     return len(top_6 & actual)
 
 
+def _run_walk_forward_fold(
+    args: tuple,
+) -> tuple[int, int, float, float]:
+    """Run a single walk-forward fold: train on [0..t-1], predict t, evaluate.
+
+    Args:
+        args: (t, presence, cumulative_presence, n_draws, n_numbers, df_sorted)
+
+    Returns:
+        (hits, baseline_hits, actual_score, predicted_score)
+    """
+    from sklearn.multioutput import MultiOutputClassifier
+    from sklearn.ensemble import RandomForestClassifier
+    from eurodreams.engine.generator import score_combo
+
+    t, presence, cumulative_presence, n_draws, n_numbers, df_sorted = args
+    min_train = 50
+
+    # Build X_train, y_train for this fold
+    X_train_list = []
+    y_train_list = []
+    for train_t in range(min_train, t):
+        n_prev = train_t
+
+        gaps = np.full(n_numbers, float(n_prev), dtype=np.float64)
+        for num_idx in range(n_numbers):
+            for look_back in range(n_prev - 1, -1, -1):
+                if presence[look_back, num_idx]:
+                    gaps[num_idx] = float(n_prev - 1 - look_back)
+                    break
+
+        cum = cumulative_presence[train_t - 1]
+        freq_all = cum / max(train_t, 1)
+
+        start_10 = max(0, train_t - 10)
+        count_10 = cum - (cumulative_presence[start_10 - 1] if start_10 > 0 else 0)
+        freq_recent_10 = count_10 / max(train_t - start_10, 1)
+
+        start_30 = max(0, train_t - 30)
+        count_30 = cum - (cumulative_presence[start_30 - 1] if start_30 > 0 else 0)
+        freq_recent_30 = count_30 / max(train_t - start_30, 1)
+
+        autocorr_prev = 0.0
+        if train_t >= 1:
+            autocorr_prev = float(np.sum(presence[train_t - 1] & presence[train_t]))
+
+        draw_idx = train_t / max(n_draws - 1, 1)
+
+        X_train_list.append(np.concatenate([
+            gaps, freq_recent_10, freq_recent_30, freq_all,
+            [autocorr_prev, draw_idx],
+        ]))
+        y_train_list.append(presence[train_t])
+
+    if not X_train_list:
+        return (0, 0, 0.0, 0.0)
+
+    X_train = np.array(X_train_list, dtype=np.float64)
+    y_train = np.array(y_train_list, dtype=np.int64)
+
+    model = MultiOutputClassifier(
+        RandomForestClassifier(n_estimators=20, max_depth=10, random_state=42, n_jobs=1),  # fewer trees for CV folds
+        n_jobs=-1,
+    )
+    model.fit(X_train, y_train)
+
+    # Build test features
+    n_prev = t
+    gaps_test = np.full(n_numbers, float(n_prev), dtype=np.float64)
+    for num_idx in range(n_numbers):
+        for look_back in range(n_prev - 1, -1, -1):
+            if presence[look_back, num_idx]:
+                gaps_test[num_idx] = float(n_prev - 1 - look_back)
+                break
+
+    cum_test = cumulative_presence[t - 1] if t > 0 else np.zeros(n_numbers)
+    freq_all_test = cum_test / max(t, 1)
+    start_10_test = max(0, t - 10)
+    count_10_test = cum_test - (cumulative_presence[start_10_test - 1] if start_10_test > 0 else 0)
+    freq_recent_10_test = count_10_test / max(t - start_10_test, 1)
+    start_30_test = max(0, t - 30)
+    count_30_test = cum_test - (cumulative_presence[start_30_test - 1] if start_30_test > 0 else 0)
+    freq_recent_30_test = count_30_test / max(t - start_30_test, 1)
+
+    autocorr_test = 0.0
+    if t >= 1:
+        autocorr_test = float(np.sum(presence[t - 1] & presence[t]))
+    draw_idx_test = t / max(n_draws - 1, 1)
+
+    X_test = np.array([np.concatenate([
+        gaps_test, freq_recent_10_test, freq_recent_30_test, freq_all_test,
+        [autocorr_test, draw_idx_test],
+    ])], dtype=np.float64)
+
+    y_pred = model.predict(X_test)[0]
+    top_6 = set(np.argsort(y_pred)[-6:] + 1)
+    actual_nums = set(_get_draw_numbers(df_sorted, t))
+    hits = len(top_6 & actual_nums)
+
+    # Baseline
+    baseline_counter: Counter[int] = Counter()
+    for tt in range(t):
+        for n in _get_draw_numbers(df_sorted, tt):
+            baseline_counter[n] += 1
+    baseline_top = [n for n, _ in baseline_counter.most_common(6)]
+    baseline_hits = len(set(baseline_top) & actual_nums)
+
+    # Scores
+    actual_score = float(score_combo(_get_draw_numbers(df_sorted, t)))
+    predicted_nums = np.argsort(y_pred)[-6:] + 1
+    predicted_score = float(score_combo(list(predicted_nums)))
+
+    return (hits, baseline_hits, actual_score, predicted_score)
+
+
 def walk_forward_validation(
     df: pd.DataFrame,
     on_progress: Optional[Callable[[int, int], None]] = None,
+    n_jobs: int = 4,
 ) -> WalkForwardReport:
     """Run walk-forward validation across all historical draws.
 
-    For each t from min_train to N-1:
-    - Train model on draws [0..t-1]
-    - Predict draw t
-    - Evaluate: count hits, compare with baseline (most frequent numbers)
-
-    Also computes MAE and distribution distance between predicted and actual
-    Frankenstein scores.
+    Parallelized across folds for performance.
 
     Args:
         df: DataFrame of draws sorted chronologically.
         on_progress: Optional progress callback(current, total).
+        n_jobs: Number of parallel folds (default: 4, 50% of estimated cores).
 
     Returns:
         WalkForwardReport with detailed metrics.
@@ -108,6 +219,7 @@ def walk_forward_validation(
     from sklearn.multioutput import MultiOutputClassifier
     from sklearn.ensemble import RandomForestClassifier
     from eurodreams.engine.generator import score_combo
+    from joblib import Parallel, delayed
 
     df_sorted = df.sort_values("draw_date").reset_index(drop=True)
     min_train = min(50, len(df_sorted) // 2)
@@ -115,128 +227,35 @@ def walk_forward_validation(
     n_numbers = 40
     n_total = n_draws - min_train
 
-    # Precompute presence matrix
+    # Precompute presence matrix and cumulative sums
     presence = np.zeros((n_draws, n_numbers), dtype=np.int64)
     for t in range(n_draws):
         for n in _get_draw_numbers(df_sorted, t):
             presence[t, n - 1] = 1
+    cumulative_presence = np.cumsum(presence, axis=0)
 
-    hits: list[int] = []
-    baseline_hits_list: list[float] = []
-    predicted_scores: list[float] = []
-    actual_scores: list[float] = []
-    cumulative_presence = np.zeros((n_draws, n_numbers), dtype=np.int64)
-    for t in range(n_draws):
-        if t == 0:
-            cumulative_presence[t] = presence[t]
-        else:
-            cumulative_presence[t] = cumulative_presence[t - 1] + presence[t]
+    # Prepare fold arguments
+    fold_args = [
+        (t, presence, cumulative_presence, n_draws, n_numbers, df_sorted)
+        for t in range(min_train, n_draws)
+    ]
 
-    for t in range(min_train, n_draws):
-        if on_progress:
-            on_progress(t - min_train + 1, n_total)
+    # Run folds in parallel
+    results = Parallel(n_jobs=n_jobs, verbose=0)(
+        delayed(_run_walk_forward_fold)(args)
+        for args in fold_args
+    )
 
-        train_mask = np.arange(t)
+    # Unpack results
+    hits = [r[0] for r in results]
+    baseline_hits_list = [float(r[1]) for r in results]
+    actual_scores = [r[2] for r in results]
+    predicted_scores = [r[3] for r in results]
 
-        # Build X_train, y_train for this fold
-        X_train_list = []
-        y_train_list = []
-        for train_t in range(min_train, t):
-            n_prev = train_t
-
-            # Gaps
-            gaps = np.full(n_numbers, float(n_prev), dtype=np.float64)
-            for num_idx in range(n_numbers):
-                for look_back in range(n_prev - 1, -1, -1):
-                    if presence[look_back, num_idx]:
-                        gaps[num_idx] = float(n_prev - 1 - look_back)
-                        break
-
-            cum = cumulative_presence[train_t - 1]
-
-            total_counts = cum
-            freq_all = total_counts / max(train_t, 1)
-
-            start_10 = max(0, train_t - 10)
-            count_10 = cum - (cumulative_presence[start_10 - 1] if start_10 > 0 else 0)
-            freq_recent_10 = count_10 / max(train_t - start_10, 1)
-
-            start_30 = max(0, train_t - 30)
-            count_30 = cum - (cumulative_presence[start_30 - 1] if start_30 > 0 else 0)
-            freq_recent_30 = count_30 / max(train_t - start_30, 1)
-
-            autocorr_prev = 0.0
-            if train_t >= 1:
-                autocorr_prev = float(np.sum(presence[train_t - 1] & presence[train_t]))
-
-            draw_idx = train_t / max(n_draws - 1, 1)
-
-            X_train_list.append(np.concatenate([
-                gaps, freq_recent_10, freq_recent_30, freq_all,
-                [autocorr_prev, draw_idx],
-            ]))
-            y_train_list.append(presence[train_t])
-
-        if not X_train_list:
-            continue
-
-        X_train = np.array(X_train_list, dtype=np.float64)
-        y_train = np.array(y_train_list, dtype=np.int64)
-
-        # Train model
-        model = MultiOutputClassifier(
-            RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42, n_jobs=-1)
-        )
-        model.fit(X_train, y_train)
-
-        # Build test features (predict draw t)
-        n_prev = t
-        gaps_test = np.full(n_numbers, float(n_prev), dtype=np.float64)
-        for num_idx in range(n_numbers):
-            for look_back in range(n_prev - 1, -1, -1):
-                if presence[look_back, num_idx]:
-                    gaps_test[num_idx] = float(n_prev - 1 - look_back)
-                    break
-
-        cum_test = cumulative_presence[t - 1] if t > 0 else np.zeros(n_numbers)
-        freq_all_test = cum_test / max(t, 1)
-
-        start_10_test = max(0, t - 10)
-        count_10_test = cum_test - (cumulative_presence[start_10_test - 1] if start_10_test > 0 else 0)
-        freq_recent_10_test = count_10_test / max(t - start_10_test, 1)
-
-        start_30_test = max(0, t - 30)
-        count_30_test = cum_test - (cumulative_presence[start_30_test - 1] if start_30_test > 0 else 0)
-        freq_recent_30_test = count_30_test / max(t - start_30_test, 1)
-
-        autocorr_test = 0.0
-        if t >= 1:
-            autocorr_test = float(np.sum(presence[t - 1] & presence[t]))
-
-        draw_idx_test = t / max(n_draws - 1, 1)
-
-        X_test = np.array([np.concatenate([
-            gaps_test, freq_recent_10_test, freq_recent_30_test, freq_all_test,
-            [autocorr_test, draw_idx_test],
-        ])], dtype=np.float64)
-
-        y_pred = model.predict(X_test)[0]
-        hits.append(_count_matches(y_pred, df_sorted, t))
-
-        # Baseline
-        # Count frequencies in training data
-        baseline_counter: Counter[int] = Counter()
-        for tt in range(t):
-            for n in _get_draw_numbers(df_sorted, tt):
-                baseline_counter[n] += 1
-        baseline_top = [n for n, _ in baseline_counter.most_common(6)]
-        actual_nums = set(_get_draw_numbers(df_sorted, t))
-        baseline_hits_list.append(len(set(baseline_top) & actual_nums))
-
-        # Scores for MAE/distribution
-        actual_scores.append(float(score_combo(_get_draw_numbers(df_sorted, t))))
-        predicted_nums = np.argsort(y_pred)[-6:] + 1
-        predicted_scores.append(float(score_combo(list(predicted_nums))))
+    # Report progress (simulate batch updates)
+    if on_progress:
+        for i in range(1, n_total + 1):
+            on_progress(i, n_total)
 
     mean_hits = float(np.mean(hits)) if hits else 0.0
     std_hits = float(np.std(hits)) if hits else 0.0
