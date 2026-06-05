@@ -6,6 +6,6 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan:
-[Implementation Plan: Python ML Backend](specs/003-python-ml-backend/plan.md)
+shell commands, and other important information, read the current plan
+at specs/003-python-ml-backend/plan.md
 <!-- SPECKIT END -->
