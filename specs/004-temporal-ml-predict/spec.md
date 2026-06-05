@@ -5,6 +5,14 @@
 **Status**: Draft
 **Input**: User description: "Añadir predicción temporal de combinaciones usando ML con walk-forward validation"
 
+## Clarifications
+
+### Session 2026-06-05
+
+- Q: ¿Cuándo se recicla el modelo automáticamente? → A: Cada vez que se ejecuta `predict`, se compara el número de sorteos en DB vs. el modelo guardado. Si hay más sorteos nuevos, se reentrena automáticamente sin preguntar.
+- Q: ¿El umbral de SC-002 es un requisito duro o informativo? → A: Umbral configurable vía `--min-improvement` (defecto 0.5). Si no se alcanza, se muestra advertencia pero no se bloquea la predicción.
+- Q: ¿Distinción cold start vs. warm start en rendimiento? → A: Sin límite de tiempo. El sistema prioriza precisión sobre velocidad y siempre muestra progreso continuo durante entrenamiento y validación.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Predecir la combinación más probable usando ML temporal (Priority: P1)
@@ -65,7 +73,8 @@ El analista quiere comparar el método temporal (ML) contra el método clásico 
 - **FR-010 (Constitution)**: System MUST usar validación formal con train/test split temporal y reportar MAE/distancia de distribución como parte de la validación (Principio V).
 - **FR-011**: System MUST incluir la opción `--top N` para especificar cuántas combinaciones alternativas mostrar (por defecto 1).
 - **FR-012**: System MUST generar y mostrar un Número Sueño (1-5) junto con la combinación predicha.
-- **FR-013**: System MUST persistir el modelo entrenado temporal para reutilización en ejecuciones posteriores, y reciclarlo automáticamente cuando haya nuevos datos disponibles.
+- **FR-013**: System MUST persistir el modelo entrenado temporal para reutilización en ejecuciones posteriores. En cada ejecución de `predict`, el sistema MUST comparar el número de sorteos en DB contra el guardado en el modelo. Si hay sorteos adicionales, MUST reentrenar automáticamente antes de predecir.
+- **FR-014**: System MUST mostrar progreso continuo durante el entrenamiento walk-forward (porcentaje completado, iteración actual / total) para que el usuario sepa que el sistema está trabajando.
 
 ### Key Entities
 
@@ -77,8 +86,8 @@ El analista quiere comparar el método temporal (ML) contra el método clásico 
 
 ### Measurable Outcomes
 
-- **SC-001**: El sistema predice 6 números + 1 Número Sueño en menos de 30 segundos desde el momento de ejecutar el comando (incluyendo entrenamiento si es necesario).
-- **SC-002**: La tasa de aciertos del método temporal supera a la línea base de frecuencia histórica en al menos 0.5 aciertos de media por sorteo, o se reporta explícitamente si no es así.
+- **SC-001**: El sistema predice 6 números + 1 Número Sueño. Durante el entrenamiento (cold start o reentrenamiento), el sistema muestra progreso continuo. No hay límite de tiempo — se prioriza precisión sobre velocidad.
+- **SC-002**: El sistema reporta la tasa de aciertos del método temporal y la compara contra la línea base de frecuencia histórica. Incluye flag `--min-improvement` (defecto 0.5). Si no se alcanza el umbral, se muestra advertencia pero se entrega la predicción igualmente.
 - **SC-003**: El walk-forward validation se completa sobre el 100% de los sorteos disponibles (con un mínimo de 50 sorteos requeridos).
 - **SC-004**: Los resultados de predicción incluyen siempre el disclaimer de responsabilidad sobre aleatoriedad del juego.
 - **SC-005**: Un usuario nuevo puede ejecutar `uv run eurodreams predict --method temporal` sin configuración previa y obtener una predicción en el primer intento (entrenamiento automático).
