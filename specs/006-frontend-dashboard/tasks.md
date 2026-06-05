@@ -56,7 +56,7 @@ description: "Task list for Frontend ML Dashboard feature implementation"
 
 - [ ] T005 [US1] Crear PredictionCard en app/ml-dashboard/components/PredictionCard.tsx: muestra 6 números seleccionados en matriz 1-40, Número Sueño, métricas walk-forward (mean_hits, improvement), y disclaimer FR-004. Estados: loading, success, error
 - [ ] T006 [US1] Crear TrainingProgress en app/ml-dashboard/components/TrainingProgress.tsx: polling cada 3s a fetchTrainingStatus con máximo 40 intentos, barra de progreso animada, estado "Entrenando modelo..." con botón reintentar en error
-- [ ] T007 [US1] Crear DashboardPage en app/ml-dashboard/page.tsx (client component): orquesta PredictionCard + TrainingProgress + botón "Obtener nueva predicción". En mount: llama a fetchPrediction, si 202 muestra TrainingProgress, si 200 muestra PredictionCard. Carga stats/provenance en segundo plano
+- [ ] T007 [US1] Crear DashboardPage en app/ml-dashboard/page.tsx (client component): orquesta PredictionCard + TrainingProgress + botón "Obtener nueva predicción". En mount: llama a fetchPrediction, si 202 muestra TrainingProgress, si 200 muestra PredictionCard. Carga stats/provenance en segundo plano. Implementar con Tailwind responsive utilities para correcto funcionamiento en móvil y escritorio (FR-010)
 - [ ] T008 [US1] Añadir enlace "ML Dashboard" en app/layout.tsx para navegar a /ml-dashboard. El enlace debe ser un añadido mínimo que no modifique contenido de las páginas existentes
 
 **Checkpoint**: User Story 1 complete — dashboard funcional con predicción y polling
@@ -98,7 +98,7 @@ description: "Task list for Frontend ML Dashboard feature implementation"
 **Purpose**: Validación final y verificación de integración
 
 - [ ] T013 Ejecutar `npm install` para instalar concurrently y openapi-typescript
-- [ ] T014 Ejecutar validación completa siguiendo quickstart.md: página carga → predicción (warm) → stats → provenance → cold start simulation → dev:all script
+- [ ] T014 Ejecutar validación completa siguiendo quickstart.md: página carga → predicción (warm) → stats → provenance → cold start simulation → dev:all script. Verificar comportamiento responsive en viewport móvil (320px) y escritorio (1280px)
 
 ---
 
