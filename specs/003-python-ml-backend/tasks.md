@@ -32,7 +32,8 @@ description: "Task list for Python ML Backend feature implementation"
 
 - [ ] T001 Create backend directory structure and pyproject.toml with uv in backend/
 - [ ] T002 [P] Install dependencies (pandas, numpy, scipy, scikit-learn) via uv sync
-- [ ] T003 Create SQLite schema (draws + provenance tables) in backend/eurodreams/data/schema.py
+- [ ] T003 [P] Create tests directory structure in backend/tests/ with __init__.py
+- [ ] T004 Create SQLite schema (draws + provenance tables) in backend/eurodreams/data/schema.py
 
 ---
 
@@ -42,10 +43,10 @@ description: "Task list for Python ML Backend feature implementation"
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T004 Implement CSV download + parse logic in backend/eurodreams/data/ingestion.py (fetch from Google Sheets, parse to HistoricalDraw objects)
-- [ ] T005 Implement SQLite store logic in backend/eurodreams/data/ingestion.py (INSERT/UPDATE draws, record provenance)
-- [ ] T006 Implement data loader (SQLite → DataFrame) in backend/eurodreams/data/loader.py (load_history(), summary_statistics())
-- [ ] T007 Download seed CSV and commit to backend/data/seed/historical.csv for first-time setup
+- [ ] T005 Implement CSV download + parse logic in backend/eurodreams/data/ingestion.py (fetch from Google Sheets CSV — URL from historyService.ts, parse to HistoricalDraw objects)
+- [ ] T006 Implement SQLite store logic in backend/eurodreams/data/ingestion.py (INSERT/UPDATE draws, record provenance with source URL + timestamp)
+- [ ] T007 Implement data loader (SQLite → DataFrame) in backend/eurodreams/data/loader.py (load_history(), summary_statistics()). Include validation: numbers must be strictly ascending (n1 < n2 < ... < n6), all in [1-40], dream in [1-5]
+- [ ] T008 Download seed CSV from the Google Sheets URL and commit to backend/data/seed/historical.csv for first-time setup
 
 **Checkpoint**: Foundation ready — user story implementation can now begin in parallel
 
@@ -59,9 +60,9 @@ description: "Task list for Python ML Backend feature implementation"
 
 ### Implementation for User Story 1
 
-- [ ] T008 [P] [US1] Implement CLI framework (argparse) and `load` command in backend/eurodreams/cli/commands.py
-- [ ] T009 [P] [US1] Implement `stats` CLI command that calls loader + prints summary in backend/eurodreams/cli/commands.py
-- [ ] T010 [US1] Wire ingestion to CLI: `load` command → download → parse → store → print provenance
+- [ ] T009 [P] [US1] Implement CLI framework (argparse) and `load` command in backend/eurodreams/cli/commands.py
+- [ ] T010 [P] [US1] Implement `stats` CLI command that calls loader + prints summary in backend/eurodreams/cli/commands.py
+- [ ] T011 [US1] Wire ingestion to CLI: `load` command → download → parse → store → print provenance
 
 **Checkpoint**: User Story 1 complete — `uv run eurodreams load` downloads data, `uv run eurodreams stats` shows analysis
 
@@ -75,14 +76,15 @@ description: "Task list for Python ML Backend feature implementation"
 
 ### Implementation for User Story 2
 
-- [ ] T011 [P] [US2] Implement areNeighbors() and countNeighborPairs() grid utilities in backend/eurodreams/engine/rules.py
-- [ ] T012 [P] [US2] Implement 9 rule evaluation functions (sum, parity, decades, consecutiveness, endings, columns, rows, gaps, neighbors) in backend/eurodreams/engine/rules.py
-- [ ] T013 [P] [US2] Implement scoreCombo() and calculateStats() in backend/eurodreams/engine/generator.py
-- [ ] T014 [P] [US2] Implement calculateNumberWeights() and weightedRandomNumber() in backend/eurodreams/engine/weights.py
-- [ ] T015 [P] [US2] Implement generateDream() in backend/eurodreams/engine/generator.py
-- [ ] T016 [US2] Implement `score` CLI command (score a single combination) in backend/eurodreams/cli/commands.py
-- [ ] T017 [US2] Implement `validate` CLI command (score all draws, compare with JS) in backend/eurodreams/cli/commands.py
-- [ ] T018 [US2] Run validation against JS baseline, verify SC-002 (±1 per bucket)
+- [ ] T012 [P] [US2] Implement areNeighbors() and countNeighborPairs() grid utilities in backend/eurodreams/engine/rules.py
+- [ ] T013 [P] [US2] Implement 9 rule evaluation functions (sum, parity, decades, consecutiveness, endings, columns, rows, gaps, neighbors) in backend/eurodreams/engine/rules.py
+- [ ] T014 [P] [US2] Implement scoreCombo() and calculateStats() in backend/eurodreams/engine/generator.py
+- [ ] T015 [P] [US2] Implement calculateNumberWeights() and weightedRandomNumber() in backend/eurodreams/engine/weights.py
+- [ ] T016 [P] [US2] Implement generateDream() in backend/eurodreams/engine/generator.py
+- [ ] T017 [P] [US2] Implement generateFrankenstein() (generate 6-number combo in realistic zone [25-35]) in backend/eurodreams/engine/generator.py
+- [ ] T018 [US2] Implement `score` CLI command (score a single combination) in backend/eurodreams/cli/commands.py
+- [ ] T019 [US2] Implement `validate` CLI command (score all draws, compare with JS) in backend/eurodreams/cli/commands.py
+- [ ] T020 [US2] Run validation against JS baseline, verify SC-002 (±1 per bucket)
 
 **Checkpoint**: User Story 2 complete — `uv run eurodreams score 1 8 15 22 30 37` outputs per-rule breakdown, `uv run eurodreams validate` confirms alignment with JS engine
 
@@ -96,13 +98,12 @@ description: "Task list for Python ML Backend feature implementation"
 
 ### Implementation for User Story 3
 
-- [ ] T019 [P] [US3] Implement generateFrankenstein() (generate 6-number combo in realistic zone) in backend/eurodreams/engine/generator.py
-- [ ] T020 [P] [US3] Implement train_test_split_temporal() in backend/eurodreams/ml/train.py
-- [ ] T021 [P] [US3] Implement calculate_hits() in backend/eurodreams/engine/generator.py
-- [ ] T022 [P] [US3] Implement MAE and distribution distance (KS) in backend/eurodreams/ml/evaluate.py
-- [ ] T023 [P] [US3] Implement model persistence (save/load with pickle) in backend/eurodreams/ml/persistence.py
-- [ ] T024 [US3] Implement `train` CLI command in backend/eurodreams/cli/commands.py
-- [ ] T025 [US3] Implement `check-reliability` CLI command in backend/eurodreams/cli/commands.py
+- [ ] T021 [P] [US3] Implement train_test_split_temporal() in backend/eurodreams/ml/train.py
+- [ ] T022 [P] [US3] Implement calculate_hits() in backend/eurodreams/engine/generator.py
+- [ ] T023 [P] [US3] Implement MAE and distribution distance (KS) in backend/eurodreams/ml/evaluate.py
+- [ ] T024 [P] [US3] Implement model persistence (save/load with pickle) in backend/eurodreams/ml/persistence.py
+- [ ] T025 [US3] Implement `train` CLI command in backend/eurodreams/cli/commands.py
+- [ ] T026 [US3] Implement `check-reliability` CLI command in backend/eurodreams/cli/commands.py
 
 **Checkpoint**: User Story 3 complete — `uv run eurodreams train` trains and evaluates, `uv run eurodreams check-reliability` compares model against new draws
 
@@ -112,10 +113,10 @@ description: "Task list for Python ML Backend feature implementation"
 
 **Purpose**: Documentation, packaging, and final validation
 
-- [ ] T026 [P] Create backend/README.md with quickstart and architecture overview
-- [ ] T027 [P] Ensure backend/data/seed/historical.csv is committed to repo
-- [ ] T028 Run full validation: load → stats → validate → train → check-reliability
-- [ ] T029 Add .gitignore entry for backend/data/eurodreams.db (ignore DB, keep seed CSV)
+- [ ] T027 [P] Create backend/README.md with quickstart and architecture overview
+- [ ] T028 [P] Ensure backend/data/seed/historical.csv is committed to repo
+- [ ] T029 Run full validation: load → stats → validate → train → check-reliability
+- [ ] T030 Add .gitignore entry for backend/data/eurodreams.db (ignore DB, keep seed CSV)
 
 ---
 
@@ -143,10 +144,10 @@ description: "Task list for Python ML Backend feature implementation"
 
 ### Parallel Opportunities
 
-- T002 (deps) and T003 (schema) — can run in parallel
-- T008 (CLI framework) and T009 (stats command) — can run in parallel
-- T011-T015 (engine subsystem) — all [P] can run in parallel (different files)
-- T019-T023 (ML subsystem) — all [P] can run in parallel (different files)
+- T002 (deps), T003 (tests dir), and T004 (schema) — can run in parallel
+- T009 (CLI framework) and T010 (stats command) — can run in parallel
+- T012-T017 (engine subsystem) — all [P] can run in parallel (different files)
+- T021-T024 (ML subsystem) — all [P] can run in parallel (different files)
 
 ---
 
@@ -158,6 +159,7 @@ Task: "Implement areNeighbors() and countNeighborPairs() in backend/eurodreams/e
 Task: "Implement 9 rule evaluation functions in backend/eurodreams/engine/rules.py"
 Task: "Implement scoreCombo() and calculateStats() in backend/eurodreams/engine/generator.py"
 Task: "Implement calculateNumberWeights() in backend/eurodreams/engine/weights.py"
+Task: "Implement generateFrankenstein() in backend/eurodreams/engine/generator.py"
 ```
 
 ---
