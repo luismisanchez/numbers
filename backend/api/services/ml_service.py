@@ -132,6 +132,27 @@ class MLService:
         except DataError:
             return 0
 
+    def force_retrain(self) -> bool:
+        """Force model retrain: invalidate cache and start async training.
+
+        Returns:
+            True if training was started, False if already training.
+        """
+        with self._lock:
+            if self.training_state["status"] == "training":
+                return False  # already training
+            self._model = None
+            self._report = None
+            self._n_draws = 0
+            self.training_state["status"] = "idle"
+            self.training_state["progress"] = 0
+            self.training_state["total"] = 0
+            self.training_state["detail"] = None
+
+        thread = threading.Thread(target=self._train_in_background, daemon=True)
+        thread.start()
+        return True
+
 
 # Singleton instance — shared across all routers
 ml_service = MLService()

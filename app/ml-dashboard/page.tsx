@@ -5,7 +5,7 @@ import { BarChart3 } from "lucide-react"
 import MLTicket from "./components/MLTicket"
 import MLTrainingOverlay from "./components/MLTrainingOverlay"
 import MLMetricsPanel from "./components/MLMetricsPanel"
-import { fetchPrediction } from "@/lib/api/client"
+import { fetchPrediction, fetchRetrain } from "@/lib/api/client"
 import type { PredictionResponse } from "@/types/api"
 
 export default function MLDashboardPage() {
@@ -53,6 +53,20 @@ export default function MLDashboardPage() {
     [],
   )
 
+  const handleRetrain = useCallback(async () => {
+    try {
+      await fetchRetrain()
+      // Training started — enter cold start flow
+      setIsColdStart(true)
+      setPrediction(null)
+      setPredError(null)
+    } catch (err) {
+      setPredError(
+        err instanceof Error ? err.message : "Error al reentrenar",
+      )
+    }
+  }, [])
+
   return (
     <div className="min-h-screen bg-slate-900 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900 via-slate-900 to-slate-900 p-4 md:p-8 font-sans text-slate-100">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -94,6 +108,7 @@ export default function MLDashboardPage() {
             <MLMetricsPanel
               prediction={prediction}
               onRefresh={loadPrediction}
+              onRetrain={handleRetrain}
             />
           </div>
         </div>

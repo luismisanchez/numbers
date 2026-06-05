@@ -94,3 +94,23 @@ async def training_status():
         total=state["total"],
         detail=state.get("detail"),
     )
+
+
+@router.post("/api/py/retrain")
+async def retrain():
+    """Force model retraining. Invalidates cache and starts async training.
+
+    Returns 202 with Location header pointing to /api/py/training/status
+    for progress polling, or 409 if already training.
+    """
+    started = ml_service.force_retrain()
+    if not started:
+        raise HTTPException(
+            status_code=409,
+            detail="Model is already training",
+        )
+    return JSONResponse(
+        status_code=202,
+        content={"status": "training", "detail": "Retraining model"},
+        headers={"Location": "/api/py/training/status"},
+    )

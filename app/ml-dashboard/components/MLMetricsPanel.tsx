@@ -6,6 +6,7 @@ import {
   BarChart3,
   TrendingUp,
   TrendingDown,
+  RotateCcw,
   Database,
   ExternalLink,
   Calendar,
@@ -25,6 +26,7 @@ import type {
 interface MLMetricsPanelProps {
   prediction: PredictionResponse | null
   onRefresh: () => void
+  onRetrain: () => void
 }
 
 // ── Sub-components ──────────────────────────────────────────────
@@ -237,6 +239,7 @@ function ProvenanceContent({
 export default function MLMetricsPanel({
   prediction,
   onRefresh,
+  onRetrain,
 }: MLMetricsPanelProps) {
   // Stats & provenance loaded in background
   const [stats, setStats] = useState<StatsResponse | null>(null)
@@ -258,21 +261,39 @@ export default function MLMetricsPanel({
 
   return (
     <div className="space-y-6">
-      {/* Gradient Button */}
-      <button
-        onClick={onRefresh}
-        className="w-full relative group overflow-hidden rounded-2xl
-          bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 p-[2px]
-          transition-all hover:scale-[1.02] active:scale-95"
-      >
-        <div className="absolute inset-0 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 opacity-0 group-hover:opacity-100 transition-opacity blur-xl" />
-        <div className="relative flex items-center justify-center gap-3 bg-slate-900 rounded-xl px-8 py-5 transition-all group-hover:bg-opacity-0">
-          <Sparkles className="w-6 h-6 text-white group-hover:animate-pulse" />
-          <span className="text-lg font-bold text-white">
-            Obtener nueva predicción
-          </span>
-        </div>
-      </button>
+      {/* Buttons row */}
+      <div className="flex gap-3">
+        {/* Gradient Button: Get prediction */}
+        <button
+          onClick={onRefresh}
+          className="flex-1 relative group overflow-hidden rounded-2xl
+            bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 p-[2px]
+            transition-all hover:scale-[1.02] active:scale-95"
+        >
+          <div className="absolute inset-0 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 opacity-0 group-hover:opacity-100 transition-opacity blur-xl" />
+          <div className="relative flex items-center justify-center gap-3 bg-slate-900 rounded-xl px-6 py-5 transition-all group-hover:bg-opacity-0">
+            <Sparkles className="w-6 h-6 text-white group-hover:animate-pulse" />
+            <span className="text-lg font-bold text-white">
+              Obtener nueva predicción
+            </span>
+          </div>
+        </button>
+
+        {/* Retrain button */}
+        <button
+          onClick={onRetrain}
+          title="Forzar reentrenamiento del modelo"
+          className="group rounded-2xl border border-slate-600/50 p-[2px]
+            transition-all hover:scale-[1.02] active:scale-95 hover:border-indigo-500/50"
+        >
+          <div className="flex items-center justify-center gap-2 bg-slate-900 rounded-xl px-4 py-5 transition-all">
+            <RotateCcw className="w-5 h-5 text-slate-400 group-hover:text-indigo-400 transition-colors" />
+            <span className="text-sm font-bold text-slate-400 group-hover:text-indigo-400 transition-colors whitespace-nowrap">
+              Reentrenar
+            </span>
+          </div>
+        </button>
+      </div>
 
       {/* Walk-Forward Metrics */}
       {prediction && (

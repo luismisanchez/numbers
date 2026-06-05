@@ -76,3 +76,15 @@ export async function fetchProvenance(): Promise<ProvenanceResponse> {
 export async function fetchHealth(): Promise<HealthResponse> {
   return request<HealthResponse>(`${BASE}/health`)
 }
+
+/** Force model retraining. Returns the 202 response with Location header. */
+export async function fetchRetrain(): Promise<void> {
+  const res = await fetch(`${BASE}/retrain`, { method: "POST" })
+  if (res.status === 409) {
+    throw new ApiError("El modelo ya se está entrenando", 409)
+  }
+  if (res.status !== 202) {
+    throw new ApiError(`Retrain error: ${res.status}`, res.status)
+  }
+  // 202 Accepted — training started, poll /training/status
+}
