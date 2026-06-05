@@ -7,5 +7,5 @@ This version has breaking changes — APIs, conventions, and file structure may 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/006-frontend-dashboard/plan.md
+at specs/007-ml-dashboard-redesign/spec.md
 <!-- SPECKIT END -->
