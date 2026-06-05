@@ -76,3 +76,18 @@ export interface StatsResponse {
 export type PredictResult =
   | { status: "ready"; data: PredictionResponse }
   | { status: "training"; detail: string }
+
+// ── Feature Importance Types ────────────────────────────────────
+
+export interface FeatureImportanceItem {
+  name: string
+  importance: number
+  category: "gaps" | "frecuencias" | "meta" | "frankenstein"
+}
+
+export interface FeatureImportanceResponse {
+  features: FeatureImportanceItem[]
+  n_features: number
+  model_type: string
+  n_estimators: number
+}

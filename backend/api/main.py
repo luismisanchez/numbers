@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.routers.predict import router as predict_router
 from api.routers.health import router as health_router
 from api.routers.stats import router as stats_router
+from api.routers.importance import router as importance_router
 
 app = FastAPI(
     title="EuroDreams ML API",
@@ -35,3 +36,4 @@ app.add_middleware(
 app.include_router(predict_router)
 app.include_router(health_router)
 app.include_router(stats_router)
+app.include_router(importance_router)

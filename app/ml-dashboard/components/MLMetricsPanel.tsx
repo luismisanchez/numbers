@@ -13,12 +13,14 @@ import {
   Code,
   AlertCircle,
 } from "lucide-react"
-import { fetchStats, fetchProvenance } from "@/lib/api/client"
+import { fetchStats, fetchProvenance, fetchFeatureImportance } from "@/lib/api/client"
+import FeatureImportanceChart from "./FeatureImportanceChart"
 import type {
   PredictionResponse,
   StatsResponse,
   ProvenanceResponse,
   WalkForwardReportResponse,
+  FeatureImportanceItem,
   HotColdItem,
   DreamFrequencyItem,
 } from "@/types/api"
@@ -250,6 +252,12 @@ export default function MLMetricsPanel({
   const [provLoading, setProvLoading] = useState(true)
   const [provError, setProvError] = useState<string | null>(null)
 
+  const [importanceFeatures, setImportanceFeatures] = useState<
+    FeatureImportanceItem[] | null
+  >(null)
+  const [importanceLoading, setImportanceLoading] = useState(true)
+  const [importanceError, setImportanceError] = useState<string | null>(null)
+
   useEffect(() => {
     fetchStats()
       .then((d) => { setStats(d); setStatsLoading(false) })
@@ -257,6 +265,9 @@ export default function MLMetricsPanel({
     fetchProvenance()
       .then((d) => { setProvenance(d); setProvLoading(false) })
       .catch((e) => { setProvError(e.message); setProvLoading(false) })
+    fetchFeatureImportance(15)
+      .then((d) => { setImportanceFeatures(d?.features ?? null); setImportanceLoading(false) })
+      .catch((e) => { setImportanceError(e.message); setImportanceLoading(false) })
   }, [])
 
   return (
@@ -337,6 +348,15 @@ export default function MLMetricsPanel({
             ) : provenance ? (
               <ProvenanceContent provenance={provenance} />
             ) : null}
+          </div>
+
+          {/* Feature Importance Section */}
+          <div className="pt-4 border-t border-slate-700/50">
+            <FeatureImportanceChart
+              features={importanceFeatures ?? []}
+              loading={importanceLoading}
+              error={importanceError}
+            />
           </div>
         </div>
       )}

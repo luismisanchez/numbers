@@ -89,3 +89,18 @@ class StatsResponse(BaseModel):
 class ErrorResponse(BaseModel):
     """Error response."""
     detail: str
+
+
+class FeatureItem(BaseModel):
+    """A single feature with its importance score and category."""
+    name: str
+    importance: float
+    category: str  # "gaps" | "frecuencias" | "meta" | "frankenstein"
+
+
+class FeatureImportanceResponse(BaseModel):
+    """Feature importance analysis from the cached model."""
+    features: list[FeatureItem]
+    n_features: int
+    model_type: str  # "baseline" | "frankenstein"
+    n_estimators: int = 40

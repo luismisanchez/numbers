@@ -7,10 +7,14 @@ Handles:
 - Auto-detection of new draws in DB (FR-010)
 """
 
+from __future__ import annotations
+
 import os
 import threading
 import time
 from typing import Any, Optional
+
+import numpy as np
 
 from eurodreams.data.loader import load_history, DataError
 from eurodreams.ml.predict import (
@@ -161,6 +165,109 @@ class MLService:
                 report = self._report
             return results, report
 
+    def get_feature_importance(self, top: int = 15) -> Optional[list[dict]]:
+        """Extract feature importances from the cached model.
+
+        Loads the saved .pkl from disk since self._model stores prediction
+        results, not the sklearn model itself. Aggregates feature_importances_
+        across all 40 estimators in the MultiOutputClassifier.
+
+        Args:
+            top: Number of top features to return (0 = all).
+
+        Returns:
+            List of dicts with name, importance, category, sorted descending,
+            or None if model is not cached or can't be loaded.
+        """
+        try:
+            from eurodreams.ml.persistence import load_model
+            from eurodreams.ml.predict import MODEL_PATH
+
+            if not os.path.exists(MODEL_PATH):
+                return None
+
+            obj = load_model(MODEL_PATH)
+            # Saved as (model, report) tuple
+            if isinstance(obj, tuple):
+                model = obj[0]
+            else:
+                model = obj
+        except Exception:
+            return None
+
+        try:
+            estimators = getattr(model, "estimators_", [])
+        except Exception:
+            return None
+
+        if not estimators:
+            return None
+
+        n_est = len(estimators)
+        n_feat = len(estimators[0].feature_importances_)
+
+        # Average importances across all estimators
+        avg = np.zeros(n_feat, dtype=np.float64)
+        for est in estimators:
+            avg += est.feature_importances_
+        avg /= n_est
+
+        # Build feature names matching _build_temporal_training_data order
+        names = self._make_feature_names(n_feat)
+
+        # Categorize
+        items = []
+        for i in range(n_feat):
+            name = names[i] if i < len(names) else f"feature_{i}"
+            cat = self._categorize_feature(name)
+            items.append({"name": name, "importance": float(avg[i]), "category": cat})
+
+        items.sort(key=lambda x: -x["importance"])
+        if top > 0:
+            items = items[:top]
+        return items
+
+    @staticmethod
+    def _make_feature_names(n: int) -> list[str]:
+        """Generate feature names matching _build_temporal_training_data order.
+
+        40 gaps + 40 freq10 + 40 freq30 + 40 freq_all + autocorr + draw_idx
+        + optionally 10 frankenstein scores.
+        """
+        names = []
+        # gaps 1-40
+        names.extend(f"gap_{i:02d}" for i in range(1, 41))
+        # freq_recent_10 1-40
+        names.extend(f"freq10_{i:02d}" for i in range(1, 41))
+        # freq_recent_30 1-40
+        names.extend(f"freq30_{i:02d}" for i in range(1, 41))
+        # freq_all 1-40
+        names.extend(f"freq_all_{i:02d}" for i in range(1, 41))
+        # meta
+        names.append("autocorr")
+        names.append("draw_idx")
+        # frankenstein scores if present
+        if n > len(names):
+            fk_keys = ["sum", "parity", "decades", "endings", "rows",
+                       "columns", "consecutiveness", "gaps", "neighbors"]
+            for k in fk_keys:
+                names.append(f"score_{k}")
+            names.append("score_total")
+        # Pad if somehow more features than expected
+        while len(names) < n:
+            names.append(f"extra_{len(names)}")
+        return names[:n]
+
+    @staticmethod
+    def _categorize_feature(name: str) -> str:
+        if name.startswith("gap_"):
+            return "gaps"
+        if name.startswith("freq"):
+            return "frecuencias"
+        if name.startswith("score_"):
+            return "frankenstein"
+        return "meta"
+
     def get_provenance(self) -> dict:
         """Return data provenance from DB."""
         return _get_provenance_info()
@@ -176,6 +283,26 @@ class MLService:
             df = load_history()
             return len(df)
         except DataError:
+            return 0
+
+    def get_feature_count(self) -> int:
+        """Return number of features in the cached model, or 0 if not cached."""
+        try:
+            from eurodreams.ml.persistence import load_model
+            from eurodreams.ml.predict import MODEL_PATH
+
+            if not os.path.exists(MODEL_PATH):
+                return 0
+            obj = load_model(MODEL_PATH)
+            if isinstance(obj, tuple):
+                model = obj[0]
+            else:
+                model = obj
+            estimators = getattr(model, "estimators_", [])
+            if not estimators:
+                return 0
+            return len(estimators[0].feature_importances_)
+        except Exception:
             return 0
 
     def force_retrain(self) -> bool:

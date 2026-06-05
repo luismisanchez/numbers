@@ -8,6 +8,7 @@ import type {
   StatsResponse,
   ProvenanceResponse,
   HealthResponse,
+  FeatureImportanceResponse,
 } from "@/types/api"
 
 const BASE = "/api/py"
@@ -87,4 +88,21 @@ export async function fetchRetrain(): Promise<void> {
     throw new ApiError(`Retrain error: ${res.status}`, res.status)
   }
   // 202 Accepted — training started, poll /training/status
+}
+
+/** Fetch feature importances from the cached model. */
+export async function fetchFeatureImportance(
+  top = 15,
+): Promise<FeatureImportanceResponse | null> {
+  const res = await fetch(`${BASE}/feature-importance?top=${top}`)
+  if (res.status === 202) {
+    return null // model not cached yet
+  }
+  if (!res.ok) {
+    throw new ApiError(
+      `Feature importance error: ${res.status}`,
+      res.status,
+    )
+  }
+  return res.json() as Promise<FeatureImportanceResponse>
 }

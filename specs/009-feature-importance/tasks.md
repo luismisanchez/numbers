@@ -18,8 +18,8 @@ description: "Task list for Feature Importance Explorer implementation"
 
 **Purpose**: Preparar schemas y tipos
 
-- [ ] T001 Añadir FeatureImportanceResponse y FeatureItem schemas en backend/api/schemas/responses.py: dos nuevos dataclasses Pydantic, FeatureItem con campos name: str, importance: float, category: str y FeatureImportanceResponse con features: list[FeatureItem], n_features: int, model_type: str, n_estimators: int
-- [ ] T002 Añadir tipos FeatureImportanceItem y FeatureImportanceResponse en types/api.ts: interfaces TypeScript que reflejen los schemas del backend
+- [X] T001 Añadir FeatureImportanceResponse y FeatureItem schemas en backend/api/schemas/responses.py: dos nuevos dataclasses Pydantic, FeatureItem con campos name: str, importance: float, category: str y FeatureImportanceResponse con features: list[FeatureItem], n_features: int, model_type: str, n_estimators: int
+- [X] T002 Añadir tipos FeatureImportanceItem y FeatureImportanceResponse en types/api.ts: interfaces TypeScript que reflejen los schemas del backend
 
 **Note**: No se requieren nuevas dependencias npm o Python.
 
@@ -29,8 +29,8 @@ description: "Task list for Feature Importance Explorer implementation"
 
 **Purpose**: Implementar lógica backend
 
-- [ ] T003 [P] Añadir método get_feature_importance(top: int = 15) en backend/api/services/ml_service.py: accede a self._model.estimators_ (lista de 40 RandomForestClassifier), promedia sus feature_importances_, genera nombres y categorías, ordena por importancia descendente, devuelve top-N. Si el modelo no está cacheado, devuelve None
-- [ ] T004 [P] Crear router backend/api/routers/importance.py con GET /api/py/feature-importance: llama a ml_service.get_feature_importance(), si es None devuelve 202, si OK devuelve 200 con FeatureImportanceResponse. Registrar router en api/main.py
+- [X] T003 [P] Añadir método get_feature_importance(top: int = 15) en backend/api/services/ml_service.py: accede a self._model.estimators_ (lista de 40 RandomForestClassifier), promedia sus feature_importances_, genera nombres y categorías, ordena por importancia descendente, devuelve top-N. Si el modelo no está cacheado, devuelve None
+- [X] T004 [P] Crear router backend/api/routers/importance.py con GET /api/py/feature-importance: llama a ml_service.get_feature_importance(), si es None devuelve 202, si OK devuelve 200 con FeatureImportanceResponse. Registrar router en api/main.py
 
 **Checkpoint**: Endpoint funcional — `curl localhost:8000/api/py/feature-importance` devuelve JSON con importancias
 
@@ -44,9 +44,9 @@ description: "Task list for Feature Importance Explorer implementation"
 
 ### Implementation for User Story 1
 
-- [ ] T005 [P] [US1] Añadir fetchFeatureImportance() en lib/api/client.ts: GET /api/py/feature-importance, devuelve FeatureImportanceResponse o null (si 202)
-- [ ] T006 [P] [US1] Crear FeatureImportanceChart en app/ml-dashboard/components/FeatureImportanceChart.tsx: barras horizontales con Tailwind — cada barra tiene nombre a izquierda, barra proporcional con color de categoría, valor numérico a derecha. Props: features, loading, error. Estados: loading (spinner), error (mensaje), datos (15 barras)
-- [ ] T007 [US1] Integrar FeatureImportanceChart en MLMetricsPanel.tsx: al final del panel (después de procedencia), añadir sección "Importancia de Features" con el componente. Pasarle los datos desde page.tsx mediante fetchFeatureImportance en el useEffect
+- [X] T005 [P] [US1] Añadir fetchFeatureImportance() en lib/api/client.ts: GET /api/py/feature-importance, devuelve FeatureImportanceResponse o null (si 202)
+- [X] T006 [P] [US1] Crear FeatureImportanceChart en app/ml-dashboard/components/FeatureImportanceChart.tsx: barras horizontales con Tailwind — cada barra tiene nombre a izquierda, barra proporcional con color de categoría, valor numérico a derecha. Props: features, loading, error. Estados: loading (spinner), error (mensaje), datos (15 barras)
+- [X] T007 [US1] Integrar FeatureImportanceChart en MLMetricsPanel.tsx: al final del panel (después de procedencia), añadir sección "Importancia de Features" con el componente. Pasarle los datos desde page.tsx mediante fetchFeatureImportance en el useEffect
 
 **Checkpoint**: User Story 1 complete — gráfico visible en el dashboard
 
@@ -56,7 +56,7 @@ description: "Task list for Feature Importance Explorer implementation"
 
 **Purpose**: Validación final
 
-- [ ] T008 Validación: curl endpoint → 200 con importancias correctas (suma ~1.0, orden descendente). Navegar a /ml-dashboard → barras visibles con colores correctos. Verificar que stats, provenance y boleto no se ven afectados
+- [X] T008 Validación: curl endpoint → 200 con importancias correctas (suma ~1.0, orden descendente). Navegar a /ml-dashboard → barras visibles con colores correctos. Verificar que stats, provenance y boleto no se ven afectados
 
 ---
 
