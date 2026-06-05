@@ -7,6 +7,8 @@ Provides:
 
 import json
 import os
+import warnings
+
 import numpy as np
 import pandas as pd
 from typing import Any, Optional
@@ -26,6 +28,14 @@ MODEL_PATH = os.path.join(
 
 COMPARISON_RESULT_PATH = os.path.join(
     os.path.dirname(MODEL_PATH), "comparison_result.json"
+)
+
+# Suppress sklearn parallel backend warnings (cosmetic — no functional impact)
+warnings.filterwarnings(
+    "ignore",
+    message="`sklearn.utils.parallel.delayed` should be used",
+    category=UserWarning,
+    module="sklearn",
 )
 
 
