@@ -5,6 +5,14 @@
 **Status**: Draft  
 **Input**: User description: "Dashboard frontend que consuma la API FastAPI sidecar para predicciones ML, estadísticas y procedencia de datos. Incluye script concurrently para desarrollo y typescript types generados desde OpenAPI. La interfaz actual debe permanecer intacta."
 
+## Clarifications
+
+### Session 2026-06-05
+
+- Q: ¿Cómo se organizan las secciones en la página? → A: Una sola página scrollable. Predicción arriba (siempre visible al cargar), luego estadísticas, luego procedencia. Carga progresiva por sección.
+- Q: ¿Cómo accede el usuario al dashboard? → A: Añadir un enlace en la navegación existente (layout) para acceder al dashboard sin modificar contenido de páginas existentes.
+- Q: ¿La predicción se auto-refresca o es estática? → A: Estática al cargar. Botón "Obtener nueva predicción" para refrescar manualmente.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Ver predicción ML en el navegador (Priority: P1)
@@ -63,14 +71,14 @@ Un desarrollador quiere arrancar FastAPI y Next.js juntos con un solo comando, s
 - **API no disponible (FastAPI caído)**: La vista muestra un mensaje claro "El servidor de análisis no está disponible" con instrucciones para arrancarlo, sin romper el resto de la app base.
 - **Error parcial en datos**: Si `/api/py/stats` falla pero `/api/py/predict` funciona, la predicción se muestra igual y la sección de stats muestra el error localmente.
 - **Disclaimer no visible**: El disclaimer de juego responsable es siempre visible en el área de predicción, nunca oculto por scroll o interacción.
-- **Navegación**: La interfaz existente (Generador EuroDreams en `/` y Simulation Lab en `/simulation-lab`) permanece inalterada. La nueva vista es una página independiente.
+- **Navegación**: La interfaz existente (Generador EuroDreams en `/` y Simulation Lab en `/simulation-lab`) permanece inalterada. La nueva vista es una página independiente accesible mediante un enlace en la navegación del layout.
 
 ## Requirements
 
 ### Functional Requirements
 
-- **FR-001**: System MUST proporcionar una nueva página web en una ruta independiente (e.g., `/ml-dashboard`) que muestre el dashboard de predicción ML sin modificar las páginas existentes.
-- **FR-002**: System MUST consumir `GET /api/py/predict?method=temporal` para obtener y mostrar los números predichos, confianzas, Número Sueño, y métricas walk-forward.
+- **FR-001**: System MUST proporcionar una nueva página web en una ruta independiente (e.g., `/ml-dashboard`) que muestre el dashboard de predicción ML sin modificar las páginas existentes. La página será scrollable con carga progresiva por sección: predicción (arriba), luego estadísticas, luego procedencia.
+- **FR-002**: System MUST consumir `GET /api/py/predict?method=temporal` para obtener y mostrar los números predichos, confianzas, Número Sueño, y métricas walk-forward. La predicción se carga al entrar a la página y permanece estática. Un botón "Obtener nueva predicción" permite refrescarla manualmente.
 - **FR-003**: System MUST implementar polling automático a `/api/py/training/status` cuando el modelo esté en entrenamiento (respuesta 202), mostrando una barra de progreso al usuario.
 - **FR-004 (Constitution)**: System MUST mostrar el disclaimer de juego responsable (Principio IV) de forma prominente junto a los resultados de predicción, cumpliendo FR-008 de la especificación de la API.
 - **FR-005**: System MUST consumir `GET /api/py/stats` para mostrar números calientes, números fríos y frecuencias del Número Sueño.
