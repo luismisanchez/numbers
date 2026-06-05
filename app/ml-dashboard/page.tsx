@@ -61,9 +61,15 @@ export default function MLDashboardPage() {
       setPrediction(null)
       setPredError(null)
     } catch (err) {
-      setPredError(
-        err instanceof Error ? err.message : "Error al reentrenar",
-      )
+      // If already training (409), just enter cold start flow
+      if (err instanceof Error && err.message.includes("ya se está entrenando")) {
+        setIsColdStart(true)
+        setPredError(null)
+      } else {
+        setPredError(
+          err instanceof Error ? err.message : "Error al reentrenar",
+        )
+      }
     }
   }, [])
 

@@ -109,9 +109,14 @@ class MLService:
         """Ensure model is loaded; start async training if needed.
 
         Returns:
-            True if model is ready, False if training just started.
+            True if model is ready, False if training just started or
+            already in progress (caller should poll /training/status).
         """
         with self._lock:
+            # Already training — don't start a second thread
+            if self.training_state["status"] == "training":
+                return False
+
             if self._model is not None:
                 # Check if retrain needed
                 try:
