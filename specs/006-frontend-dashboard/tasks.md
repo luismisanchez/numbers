@@ -28,8 +28,8 @@ description: "Task list for Frontend ML Dashboard feature implementation"
 
 **Purpose**: Instalar dependencias y crear estructura de directorios
 
-- [ ] T001 Instalar concurrently y openapi-typescript como devDependencies en package.json
-- [ ] T002 Crear directorios app/ml-dashboard/components/ y lib/api/
+- [X] T001 Instalar concurrently y openapi-typescript como devDependencies en package.json
+- [X] T002 Crear directorios app/ml-dashboard/components/ y lib/api/
 
 ---
 
@@ -39,8 +39,8 @@ description: "Task list for Frontend ML Dashboard feature implementation"
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T003 [P] Crear tipos TypeScript en types/api.ts: PredictionItem, PredictionResponse, WalkForwardReportResponse, ProvenanceResponse, TrainingStatusResponse, HealthResponse, StatsResponse, HotColdItem, DreamFrequencyItem (ver data-model.md para definiciones exactas)
-- [ ] T004 [P] Crear fetch wrapper en lib/api/client.ts: funciones fetchPrediction (maneja 202 + 200), fetchTrainingStatus, fetchStats, fetchProvenance, fetchHealth — todas tipadas con los tipos de types/api.ts
+- [X] T003 [P] Crear tipos TypeScript en types/api.ts: PredictionItem, PredictionResponse, WalkForwardReportResponse, ProvenanceResponse, TrainingStatusResponse, HealthResponse, StatsResponse, HotColdItem, DreamFrequencyItem (ver data-model.md para definiciones exactas)
+- [X] T004 [P] Crear fetch wrapper en lib/api/client.ts: funciones fetchPrediction (maneja 202 + 200), fetchTrainingStatus, fetchStats, fetchProvenance, fetchHealth — todas tipadas con los tipos de types/api.ts
 
 **Checkpoint**: Foundation ready — tipos y cliente API listos
 
@@ -54,10 +54,10 @@ description: "Task list for Frontend ML Dashboard feature implementation"
 
 ### Implementation for User Story 1
 
-- [ ] T005 [US1] Crear PredictionCard en app/ml-dashboard/components/PredictionCard.tsx: muestra 6 números seleccionados en matriz 1-40, Número Sueño, métricas walk-forward (mean_hits, improvement), y disclaimer FR-004. Estados: loading, success, error
-- [ ] T006 [US1] Crear TrainingProgress en app/ml-dashboard/components/TrainingProgress.tsx: polling cada 3s a fetchTrainingStatus con máximo 40 intentos, barra de progreso animada, estado "Entrenando modelo..." con botón reintentar en error
-- [ ] T007 [US1] Crear DashboardPage en app/ml-dashboard/page.tsx (client component): orquesta PredictionCard + TrainingProgress + botón "Obtener nueva predicción". En mount: llama a fetchPrediction, si 202 muestra TrainingProgress, si 200 muestra PredictionCard. Carga stats/provenance en segundo plano. Implementar con Tailwind responsive utilities para correcto funcionamiento en móvil y escritorio (FR-010)
-- [ ] T008 [US1] Añadir enlace "ML Dashboard" en app/layout.tsx para navegar a /ml-dashboard. El enlace debe ser un añadido mínimo que no modifique contenido de las páginas existentes
+- [X] T005 [US1] Crear PredictionCard en app/ml-dashboard/components/PredictionCard.tsx: muestra 6 números seleccionados en matriz 1-40, Número Sueño, métricas walk-forward (mean_hits, improvement), y disclaimer FR-004. Estados: loading, success, error
+- [X] T006 [US1] Crear TrainingProgress en app/ml-dashboard/components/TrainingProgress.tsx: polling cada 3s a fetchTrainingStatus con máximo 40 intentos, barra de progreso animada, estado "Entrenando modelo..." con botón reintentar en error
+- [X] T007 [US1] Crear DashboardPage en app/ml-dashboard/page.tsx (client component): orquesta PredictionCard + TrainingProgress + botón "Obtener nueva predicción". En mount: llama a fetchPrediction, si 202 muestra TrainingProgress, si 200 muestra PredictionCard. Carga stats/provenance en segundo plano. Implementar con Tailwind responsive utilities para correcto funcionamiento en móvil y escritorio (FR-010)
+- [X] T008 [US1] Añadir enlace "ML Dashboard" en app/layout.tsx para navegar a /ml-dashboard. El enlace debe ser un añadido mínimo que no modifique contenido de las páginas existentes
 
 **Checkpoint**: User Story 1 complete — dashboard funcional con predicción y polling
 
@@ -71,9 +71,9 @@ description: "Task list for Frontend ML Dashboard feature implementation"
 
 ### Implementation for User Story 2
 
-- [ ] T009 [P] [US2] Crear StatsSection en app/ml-dashboard/components/StatsSection.tsx: consume fetchStats, muestra hot_numbers (10 más frecuentes), cold_numbers (10 menos frecuentes), dream_frequencies en tablas con %, y date_range. Estados: loading, success, error (aislado)
-- [ ] T010 [P] [US2] Crear ProvenanceBlock en app/ml-dashboard/components/ProvenanceBlock.tsx: consume fetchProvenance, muestra source_url (acortada/link), retrieved_at, parser_version. Estados: loading, success, error (aislado)
-- [ ] T011 [US2] Integrar StatsSection y ProvenanceBlock en app/ml-dashboard/page.tsx: añadir secciones debajo de PredictionCard, con carga en segundo plano y manejo de error por sección independiente
+- [X] T009 [P] [US2] Crear StatsSection en app/ml-dashboard/components/StatsSection.tsx: consume fetchStats, muestra hot_numbers (10 más frecuentes), cold_numbers (10 menos frecuentes), dream_frequencies en tablas con %, y date_range. Estados: loading, success, error (aislado)
+- [X] T010 [P] [US2] Crear ProvenanceBlock en app/ml-dashboard/components/ProvenanceBlock.tsx: consume fetchProvenance, muestra source_url (acortada/link), retrieved_at, parser_version. Estados: loading, success, error (aislado)
+- [X] T011 [US2] Integrar StatsSection y ProvenanceBlock en app/ml-dashboard/page.tsx: añadir secciones debajo de PredictionCard, con carga en segundo plano y manejo de error por sección independiente
 
 **Checkpoint**: User Stories 1 AND 2 completas — dashboard completo con predicción, stats y procedencia
 
@@ -87,7 +87,7 @@ description: "Task list for Frontend ML Dashboard feature implementation"
 
 ### Implementation for User Story 3
 
-- [ ] T012 [US3] Añadir script "dev:all" en package.json usando concurrently: `"dev:all": "concurrently \"next dev\" \"cd backend && uv run uvicorn api.main:app --port 8000\""`. Añadir .gitkeep o documentation de que openapi-typescript está disponible como devDep
+- [X] T012 [US3] Añadir script "dev:all" en package.json usando concurrently: `"dev:all": "concurrently \"next dev\" \"cd backend && uv run uvicorn api.main:app --port 8000\""`. Añadir .gitkeep o documentation de que openapi-typescript está disponible como devDep
 
 **Checkpoint**: User Story 3 complete — desarrollo con un solo comando
 
@@ -97,8 +97,8 @@ description: "Task list for Frontend ML Dashboard feature implementation"
 
 **Purpose**: Validación final y verificación de integración
 
-- [ ] T013 Ejecutar `npm install` para instalar concurrently y openapi-typescript
-- [ ] T014 Ejecutar validación completa siguiendo quickstart.md: página carga → predicción (warm) → stats → provenance → cold start simulation → dev:all script. Verificar comportamiento responsive en viewport móvil (320px) y escritorio (1280px)
+- [X] T013 Ejecutar `npm install` para instalar concurrently y openapi-typescript
+- [X] T014 Ejecutar validación completa siguiendo quickstart.md: página carga → predicción (warm) → stats → provenance → cold start simulation → dev:all script. Verificar comportamiento responsive en viewport móvil (320px) y escritorio (1280px)
 
 ---
 

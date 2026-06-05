@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,7 +28,26 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <nav className="flex items-center justify-end gap-4 px-6 py-3 text-xs font-medium text-slate-500 border-b border-slate-800/50">
+          <Link href="/" className="hover:text-slate-300 transition-colors">
+            Generador EuroDreams
+          </Link>
+          <Link
+            href="/simulation-lab"
+            className="hover:text-slate-300 transition-colors"
+          >
+            Simulation Lab
+          </Link>
+          <Link
+            href="/ml-dashboard"
+            className="text-indigo-400 hover:text-indigo-300 transition-colors font-bold"
+          >
+            ML Dashboard
+          </Link>
+        </nav>
+        {children}
+      </body>
     </html>
   );
 }
