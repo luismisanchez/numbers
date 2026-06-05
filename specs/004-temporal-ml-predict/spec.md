@@ -88,7 +88,7 @@ El analista quiere comparar el método temporal (ML) contra el método clásico 
 
 - **SC-001**: El sistema predice 6 números + 1 Número Sueño. Durante el entrenamiento (cold start o reentrenamiento), el sistema muestra progreso continuo. No hay límite de tiempo — se prioriza precisión sobre velocidad.
 - **SC-002**: El sistema reporta la tasa de aciertos del método temporal y la compara contra la línea base de frecuencia histórica. Incluye flag `--min-improvement` (defecto 0.5). Si no se alcanza el umbral, se muestra advertencia pero se entrega la predicción igualmente.
-- **SC-003**: El walk-forward validation se completa sobre el 100% de los sorteos disponibles (con un mínimo de 50 sorteos requeridos).
+- **SC-003**: El walk-forward validation se completa sobre el 100% de los sorteos disponibles desde el sorteo 50 hasta el penúltimo (N-1), entrenando cada iteración con todos los sorteos anteriores. Mínimo requerido: 50 sorteos en total.
 - **SC-004**: Los resultados de predicción incluyen siempre el disclaimer de responsabilidad sobre aleatoriedad del juego.
 - **SC-005**: Un usuario nuevo puede ejecutar `uv run eurodreams predict --method temporal` sin configuración previa y obtener una predicción en el primer intento (entrenamiento automático).
 

@@ -43,8 +43,8 @@ description: "Task list for Predicción Temporal con ML feature implementation"
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
 - [ ] T002 Implement `build_temporal_features()` in backend/eurodreams/ml/train.py: genera 162 features por punto temporal (gaps[40], freq_recent_10[40], freq_recent_30[40], freq_all[40], autocorr_prev, draw_idx). Recibe DataFrame + target_idx, devuelve ndarray.
-- [ ] T003 [P] Implement `train_temporal_model()` in backend/eurodreams/ml/train.py: entrena MultiOutputClassifier(RandomForestClassifier) con walk-forward sobre df histórico. Acepta callback on_progress(current, total). Guarda n_draws_ en modelo.
-- [ ] T004 [P] Implement `walk_forward_validation()` in backend/eurodreams/ml/evaluate.py: evalúa el modelo temporal contra todos los sorteos. Para t de 50 a N-1: train en [0..t-1], predice t, compara aciertos. Devuelve WalkForwardReport con mean_hits, std_hits, baseline_mean_hits. Acepta callback on_progress.
+- [ ] T003 [P] Implement `train_temporal_model()` in backend/eurodreams/ml/train.py: entrena modelo final MultiOutputClassifier(RandomForestClassifier) con TODO el dataset histórico (no walk-forward — esa validación va en T004). Guarda n_draws_ como atributo del modelo. Acepta callback on_progress(current, total) para informe de progreso durante el entrenamiento.
+- [ ] T004 [P] Implement `walk_forward_validation()` in backend/eurodreams/ml/evaluate.py: evalúa el modelo temporal contra todos los sorteos. Para t de 50 a N-1: train en [0..t-1], predice t, compara aciertos. Calcular baseline_mean_hits como media de aciertos de los 6 números más frecuentes en [0..t-1]. Calcular y reportar MAE y distancia de distribución (KS) entre scores predichos y reales. Devuelve WalkForwardReport con mean_hits, std_hits, baseline_mean_hits, mae, dist_distance. Acepta callback on_progress.
 - [ ] T005 [P] Implement `predict_combination()` in backend/eurodreams/ml/predict.py: carga modelo temporal (o entrena si datos nuevos), construye features para el próximo sorteo, predice probabilidades con predict_proba, selecciona top-6 números por probabilidad. Devuelve PredictedCombination con confianzas.
 - [ ] T006 [P] Implement `predict_dream()` in backend/eurodreams/ml/predict.py: predice Número Sueño basado en frecuencia histórica acumulada (pesos dinámicos). Devuelve (dream_number, confidence).
 - [ ] T007 [P] Implement `load_model_version_info()` in backend/eurodreams/ml/persistence.py: carga modelo y extrae n_draws_ para comparar con DB actual. Devuelve dict con n_draws o None si no existe modelo.
@@ -65,9 +65,10 @@ description: "Task list for Predicción Temporal con ML feature implementation"
 - [ ] T009 [US1] Integrar progreso continuo (FR-014): pasar callback a train_temporal_model() y walk_forward_validation() que actualice barra de progreso en CLI (porcentaje, iteración actual/total)
 - [ ] T010 [US1] Integrar detección de datos nuevos en predict (FR-013): al ejecutar predict, comparar n_draws DB vs n_draws modelo. Si hay sorteos adicionales, reentrenar automáticamente
 - [ ] T011 [US1] Integrar disclaimer obligatorio (FR-008 / Principio IV): añadir mensaje de "herramienta educativa, la lotería es azar" al final de toda salida de predict
-- [ ] T012 [US1] Integrar reporte de comparación con baseline y flag `--min-improvement` (FR-006, SC-002): mostrar "Walk-forward: X aciertos/sorteo vs Baseline: Y. Mejora: +Z"
+- [ ] T012 [US1] Integrar reporte de comparación con baseline, std y MAE, y flag `--min-improvement` (FR-005, FR-006, SC-002): mostrar "Walk-forward: X aciertos/sorteo (σ=Y) vs Baseline: Z. MAE: W. Mejora: +V"
 - [ ] T013 [US1] Integrar validación de datos mínimos (FR-003): si DB < 50 sorteos, mostrar mensaje claro y salir
 - [ ] T014 [US1] Integrar flag `--top N` (FR-011): si N > 1, mostrar N combinaciones alternativas ordenadas por confianza descendente
+- [ ] T020 [US1] Incluir información de proveniencia de datos en la salida de predict (FR-009 / Principio VI): mostrar source_url, retrieved_at, parser_version de los datos históricos usados para el entrenamiento
 
 **Checkpoint**: User Story 1 complete — `uv run eurodreams predict --method temporal` funciona end-to-end
 
@@ -125,7 +126,7 @@ description: "Task list for Predicción Temporal con ML feature implementation"
 
 - T003 (entrenamiento), T004 (walk-forward validation) — can run in parallel (different files, different responsibilities)
 - T005 (predict_combination), T006 (predict_dream) — can run in parallel (predict.py only)
-- T008 (CLI predict), T009 (progreso), T010 (detección datos), T011 (disclaimer) — all touch commands.py, sequential
+- T008 (CLI predict), T009 (progreso), T010 (detección datos), T011 (disclaimer), T020 (proveniencia) — all touch commands.py, sequential
 - T015 (engine method) and T016 (compare) — can be done together (commands.py same section)
 
 ---
@@ -146,7 +147,7 @@ Task: "Implement --compare flag in backend/eurodreams/cli/commands.py"
 
 1. Complete Phase 1: Setup (T001 — create predict.py stub)
 2. Complete Phase 2: Foundational (T002-T007 — core ML pipeline)
-3. Complete Phase 3: User Story 1 (T008-T014 — CLI + integraciones)
+3. Complete Phase 3: User Story 1 (T008-T014, T020 — CLI + integraciones + proveniencia)
 4. **STOP and VALIDATE**: `uv run eurodreams predict --method temporal` funciona end-to-end
 5. Demo/deploy si está listo
 
