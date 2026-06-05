@@ -1,11 +1,10 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
-import { BarChart3, Database, AlertCircle } from "lucide-react"
-import PredictionCard from "./components/PredictionCard"
-import TrainingProgress from "./components/TrainingProgress"
-import StatsSection from "./components/StatsSection"
-import ProvenanceBlock from "./components/ProvenanceBlock"
+import { BarChart3 } from "lucide-react"
+import MLTicket from "./components/MLTicket"
+import MLTrainingOverlay from "./components/MLTrainingOverlay"
+import MLMetricsPanel from "./components/MLMetricsPanel"
 import { fetchPrediction } from "@/lib/api/client"
 import type { PredictionResponse } from "@/types/api"
 
@@ -43,7 +42,6 @@ export default function MLDashboardPage() {
   }, [loadPrediction])
 
   const handleTrainingComplete = useCallback(() => {
-    // Retry prediction now that training is done
     loadPrediction()
   }, [loadPrediction])
 
@@ -56,49 +54,53 @@ export default function MLDashboardPage() {
   )
 
   return (
-    <div className="min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-950 via-slate-950 to-slate-950 p-4 md:p-8 font-sans text-slate-100">
+    <div className="min-h-screen bg-slate-900 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900 via-slate-900 to-slate-900 p-4 md:p-8 font-sans text-slate-100">
       <div className="max-w-5xl mx-auto space-y-8">
         {/* Header */}
-        <div className="text-center space-y-3">
-          <div className="inline-flex items-center justify-center p-3 bg-indigo-500/20 text-indigo-400 rounded-2xl mb-1 ring-1 ring-indigo-500/50">
+        <div className="text-center space-y-4">
+          <div className="inline-flex items-center justify-center p-3 bg-pink-500/20 text-pink-400 rounded-2xl mb-2 ring-1 ring-pink-500/50">
             <BarChart3 className="w-8 h-8" />
           </div>
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400">
+          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-indigo-400">
             ML Dashboard
           </h1>
-          <p className="text-slate-500 text-sm max-w-xl mx-auto">
+          <p className="text-slate-400 max-w-2xl mx-auto text-lg">
             Predicción temporal del próximo sorteo basada en análisis
             walk-forward con Random Forest multi-output.
           </p>
         </div>
 
-        {/* Cold Start: Training Progress */}
-        {isColdStart && (
-          <TrainingProgress
-            onComplete={handleTrainingComplete}
-            onError={handleTrainingError}
-          />
-        )}
+        {/* Two-column layout */}
+        <div className="grid md:grid-cols-12 gap-8 items-start">
+          {/* Left column: Ticket or Training Overlay */}
+          <div className="md:col-span-5">
+            {isColdStart ? (
+              <MLTrainingOverlay
+                onComplete={handleTrainingComplete}
+                onError={handleTrainingError}
+              />
+            ) : (
+              <MLTicket
+                prediction={prediction}
+                loading={predLoading}
+                error={predError}
+                onRefresh={loadPrediction}
+              />
+            )}
+          </div>
 
-        {/* Prediction Card */}
-        {!isColdStart && (
-          <PredictionCard
-            data={prediction}
-            loading={predLoading}
-            error={predError}
-            onRefresh={loadPrediction}
-          />
-        )}
-
-        {/* Stats + Provenance (loaded in background) */}
-        <div className="grid md:grid-cols-2 gap-6">
-          <StatsSection />
-          <ProvenanceBlock />
+          {/* Right column: Metrics + Stats + Provenance */}
+          <div className="md:col-span-7">
+            <MLMetricsPanel
+              prediction={prediction}
+              onRefresh={loadPrediction}
+            />
+          </div>
         </div>
 
         {/* Footer */}
         <div className="text-center pt-4 pb-8">
-          <p className="text-[10px] text-slate-700">
+          <p className="text-[10px] text-slate-600">
             EuroDreams ML Dashboard · Datos actualizados desde Google Sheets
           </p>
         </div>
