@@ -289,6 +289,7 @@ class ComparisonReport:
 def run_comparison(
     df: pd.DataFrame,
     n_jobs: int = 4,
+    on_progress: Optional[Callable[[int, int], None]] = None,
 ) -> ComparisonReport:
     """Train two models (with/without Frankenstein) and compare via walk-forward.
 
@@ -298,19 +299,27 @@ def run_comparison(
     Args:
         df: DataFrame of draws sorted chronologically.
         n_jobs: Number of parallel folds (default: 4).
+        on_progress: Optional callback(current_step, total_steps) for tracking
+                     progress across both model trainings.
 
     Returns:
         ComparisonReport with both reports and the winner.
     """
     df_sorted = df.sort_values("draw_date").reset_index(drop=True)
 
-    # Model without Frankenstein features (baseline)
-    model_base = train_temporal_model(df_sorted, use_frankenstein=False)
-    report_base = walk_forward_validation(df_sorted, n_jobs=n_jobs)
+    # Phase 1: Model without Frankenstein features (baseline) — 0 to 50%
+    if on_progress:
+        on_progress(0, 2)
+    model_base = train_temporal_model(df_sorted, use_frankenstein=False,
+                                       on_progress=on_progress)
+    report_base = walk_forward_validation(df_sorted, on_progress=on_progress, n_jobs=n_jobs)
 
-    # Model with Frankenstein features
-    model_fk = train_temporal_model(df_sorted, use_frankenstein=True)
-    report_fk = walk_forward_validation(df_sorted, n_jobs=n_jobs)
+    # Phase 2: Model with Frankenstein features — 50 to 100%
+    if on_progress:
+        on_progress(1, 2)
+    model_fk = train_temporal_model(df_sorted, use_frankenstein=True,
+                                     on_progress=on_progress)
+    report_fk = walk_forward_validation(df_sorted, on_progress=on_progress, n_jobs=n_jobs)
 
     diff = report_fk.mean_hits - report_base.mean_hits
 

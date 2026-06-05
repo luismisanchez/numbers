@@ -113,7 +113,7 @@ def predict_combination(
             on_progress(0, 1)
 
         # Run comparison to determine which model performs better
-        comparison = run_comparison(df_sorted, n_jobs=4)
+        comparison = run_comparison(df_sorted, n_jobs=4, on_progress=on_progress)
 
         if comparison.winner == "frankenstein":
             if on_progress:
