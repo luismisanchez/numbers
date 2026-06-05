@@ -7,7 +7,7 @@ Provides:
 
 import os
 import pickle
-from typing import Any
+from typing import Any, Optional
 
 
 def save_model(model: Any, path: str) -> str:
@@ -45,3 +45,26 @@ def load_model(path: str) -> Any:
     with open(path, "rb") as f:
         model = pickle.load(f)
     return model
+
+
+def load_model_version_info(path: str) -> Optional[dict[str, Any]]:
+    """Load a saved model and extract version info.
+
+    Extracts n_draws_ attribute to detect if new data is available.
+
+    Args:
+        path: File path to the saved model.
+
+    Returns:
+        Dict with 'n_draws' key, or None if model doesn't exist.
+    """
+    path = os.path.abspath(path)
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, "rb") as f:
+            model = pickle.load(f)
+        n_draws = getattr(model, "n_draws_", None)
+        return {"n_draws": n_draws}
+    except Exception:
+        return None

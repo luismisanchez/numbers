@@ -1,6 +1,6 @@
 """CLI command-line interface for eurodreams.
 
-Provides subcommands: load, stats, score, validate, train, check-reliability
+Provides subcommands: load, stats, score, validate, train, check-reliability, predict
 Entry point configured in pyproject.toml as eurodreams.cli.commands:main
 """
 
@@ -229,6 +229,181 @@ def cmd_check_reliability(args: argparse.Namespace) -> None:
         }))
 
 
+def _print_progress_bar(current: int, total: int, width: int = 40) -> str:
+    """Generate a progress bar string."""
+    pct = current / max(total, 1)
+    filled = int(width * pct)
+    bar = "█" * filled + "░" * (width - filled)
+    return f"  Progreso: |{bar}| {current}/{total} ({pct * 100:.0f}%)"
+
+
+def cmd_predict(args: argparse.Namespace) -> None:
+    """Predict the next draw combination."""
+    from eurodreams.ml.predict import (
+        predict_combination, predict_dream, get_walk_forward_report
+    )
+    from eurodreams.data.loader import load_history, DataError
+
+    try:
+        df = load_history()
+    except DataError as e:
+        print(f"❌ {e}")
+        sys.exit(1)
+
+    if args.compare:
+        # US2: show both methods side by side
+        print("🔮 Predicción: Comparativa de Métodos")
+        print("=" * 60)
+
+        # Temporal method
+        print("\n📊 Método Temporal (ML):")
+        print("-" * 40)
+        _run_predict_temporal(args, df, quiet=True)
+
+        print()
+
+        # Engine method
+        print("⚙️  Método Engine (Frankenstein):")
+        print("-" * 40)
+        _run_predict_engine(args, quiet=True)
+
+        print()
+        print("⚠️  Esta herramienta es educativa. La lotería es un juego de azar.")
+
+    elif args.method == "engine":
+        _run_predict_engine(args)
+
+    else:
+        _run_predict_temporal(args, df)
+
+
+def _run_predict_temporal(args: argparse.Namespace, df: Any, quiet: bool = False) -> None:
+    """Run temporal ML prediction and display results."""
+    from eurodreams.ml.predict import (
+        predict_combination, predict_dream, get_walk_forward_report
+    )
+    from eurodreams.ml.predict import _get_provenance_info
+
+    def on_progress(current: int, total: int) -> None:
+        if not quiet:
+            bar = _print_progress_bar(current, total)
+            print(f"\r{bar}", end="", flush=True)
+            if current == total:
+                print()
+
+    # Training phase (with progress if not quiet)
+    if not quiet:
+        print("🧠 Entrenando modelo temporal...")
+
+    try:
+        results = predict_combination(
+            method="temporal",
+            top_n=args.top,
+            min_improvement=args.min_improvement,
+            on_progress=on_progress if not quiet else None,
+        )
+    except DataError as e:
+        print(f"\n❌ {e}")
+        sys.exit(1)
+
+    # Dream number
+    dream, dream_conf = predict_dream(df)
+
+    # Walk-forward report
+    if not quiet:
+        print("\n📊 Ejecutando validación walk-forward...")
+    report = get_walk_forward_report(
+        on_progress=on_progress if not quiet else None,
+    )
+
+    if quiet:
+        # Minimal output for --compare mode
+        if results:
+            r = results[0]
+            nums_str = " ".join(f"{n:02d}" for n in r["numbers"])
+            print(f"  Números: [{nums_str}]")
+            if r["confidence"]:
+                conf_str = " ".join(f"{c*100:.0f}%" for c in r["confidence"])
+                print(f"  Confianza: {conf_str}")
+    else:
+        # Full output
+        print(f"\n🔮 Predicción Temporal (ML)")
+        print(f"{'=' * 50}")
+
+        if report:
+            imp_str = f"{report.improvement:+.2f}"
+            threshold_ok = report.improvement >= args.min_improvement
+            warn = "" if threshold_ok else f" ⚠ por debajo del umbral ({args.min_improvement})"
+            print(f"Walk-forward: {report.mean_hits:.2f} aciertos/sorteo "
+                  f"(σ={report.std_hits:.2f})")
+            print(f"vs. Baseline (frecuencia): {report.baseline_mean_hits:.2f}")
+            print(f"MAE: {report.mae:.2f} | Dist. distribución (KS): {report.dist_distance:.3f}")
+            print(f"Mejora: {imp_str}{warn}")
+            print()
+
+        # Show top-N results
+        for i, r in enumerate(results):
+            prefix = "" if i == 0 else f"\nAlternativa #{i + 1}"
+            nums_str = " ".join(f"{n:02d}" for n in r["numbers"])
+            if i == 0:
+                print(f"  Combinación: [{nums_str}]")
+            else:
+                print(f"  [{nums_str}]")
+            if r["confidence"]:
+                conf_str = " ".join(f"{c*100:.0f}%" for c in r["confidence"])
+                print(f"  Confianza: {conf_str}")
+
+        print(f"\n🌟 Número Sueño: {dream} (confianza: {dream_conf*100:.1f}%)")
+        print()
+
+        # Provenance info (T020 / FR-009)
+        prov = _get_provenance_info()
+        if prov:
+            print(f"📋 Datos: {prov.get('source_url', 'N/A')}")
+            print(f"   Recuperado: {prov.get('retrieved_at', 'N/A')}")
+            print(f"   Versión parser: {prov.get('parser_version', 'N/A')}")
+
+        # Score distribution table
+        if report and report.score_distribution:
+            print(f"\n📊 Distribución de aciertos ({report.n_draws} sorteos evaluados):")
+            for score in sorted(report.score_distribution):
+                count = report.score_distribution[score]
+                bar = "█" * count
+                print(f"  {score} acierto(s): {count} {bar}")
+
+        # Disclaimer (FR-008 / Principio IV)
+        print(f"\n⚠️  Esta herramienta es educativa. La lotería es un juego de azar.")
+        print(f"   No predice resultados futuros con precisión útil para apuestas.")
+
+
+def _run_predict_engine(args: argparse.Namespace, quiet: bool = False) -> None:
+    """Run engine-based prediction and display results."""
+    from eurodreams.ml.predict import predict_combination
+
+    results = predict_combination(method="engine", top_n=args.top)
+
+    if quiet:
+        if results:
+            r = results[0]
+            nums_str = " ".join(f"{n:02d}" for n in r["numbers"])
+            print(f"  Números: [{nums_str}]")
+            print(f"  Puntuación: {r.get('total_score', 'N/A')}/42")
+    else:
+        print(f"\n⚙️  Predicción Engine (Frankenstein)")
+        print(f"{'=' * 50}")
+        for i, r in enumerate(results):
+            nums_str = " ".join(f"{n:02d}" for n in r["numbers"])
+            score = r.get("total_score", "N/A")
+            if i == 0:
+                print(f"  Combinación: [{nums_str}]")
+            else:
+                print(f"  Alternativa #{i + 1}: [{nums_str}]")
+            print(f"  Puntuación: {score}/42")
+            print()
+
+        print(f"⚠️  Esta herramienta es educativa. La lotería es un juego de azar.")
+
+
 def main() -> None:
     """Main entry point for the eurodreams CLI."""
     parser = argparse.ArgumentParser(
@@ -268,6 +443,17 @@ def main() -> None:
                                help="Number of most recent draws to check")
     check_parser.add_argument("--json", action="store_true", help="Output as JSON")
 
+    # predict
+    predict_parser = subparsers.add_parser("predict", help="Predict the next draw combination")
+    predict_parser.add_argument("--method", choices=["temporal", "engine"], default="temporal",
+                                help="Prediction method (default: temporal)")
+    predict_parser.add_argument("--top", type=int, default=1,
+                                help="Number of alternative combinations (default: 1)")
+    predict_parser.add_argument("--min-improvement", type=float, default=0.5,
+                                help="Minimum improvement over baseline before warning (default: 0.5)")
+    predict_parser.add_argument("--compare", action="store_true",
+                                help="Compare both methods side by side")
+
     args = parser.parse_args()
 
     cmds = {
@@ -277,6 +463,7 @@ def main() -> None:
         "validate": cmd_validate,
         "train": cmd_train,
         "check-reliability": cmd_check_reliability,
+        "predict": cmd_predict,
     }
 
     if args.command in cmds:

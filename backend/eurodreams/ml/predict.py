@@ -1,0 +1,235 @@
+"""Prediction module for EuroDreams temporal ML model.
+
+Provides:
+- predict_combination(): Predict the next draw using temporal or engine method
+- predict_dream(): Predict dream number based on historical frequency
+"""
+
+import os
+import numpy as np
+import pandas as pd
+from typing import Any, Optional
+
+from eurodreams.data.loader import load_history, DataError
+from eurodreams.ml.persistence import save_model, load_model, load_model_version_info
+from eurodreams.ml.train import train_temporal_model, _get_draw_numbers
+from eurodreams.ml.evaluate import walk_forward_validation
+from eurodreams.engine.generator import generate_frankenstein, score_combo, generate_dream
+from eurodreams.engine.weights import calculate_number_weights, weighted_random_number
+
+MODEL_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "temporal_model.pkl"
+)
+
+
+def _needs_retrain(df: pd.DataFrame) -> bool:
+    """Check if model needs retraining based on draw count."""
+    info = load_model_version_info(MODEL_PATH)
+    if info is None:
+        return True
+    saved_draws = info.get("n_draws", 0)
+    return len(df) != saved_draws
+
+
+def _get_provenance_info() -> dict[str, str]:
+    """Get provenance info from the database."""
+    import sqlite3
+    db_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "data", "eurodreams.db"
+    )
+    if not os.path.exists(db_path):
+        return {}
+    try:
+        conn = sqlite3.connect(db_path)
+        cursor = conn.execute(
+            "SELECT source_url, retrieved_at, parser_version FROM provenance ORDER BY id DESC LIMIT 1"
+        )
+        row = cursor.fetchone()
+        conn.close()
+        if row:
+            return {"source_url": row[0], "retrieved_at": row[1], "parser_version": row[2]}
+    except Exception:
+        pass
+    return {}
+
+
+def predict_combination(
+    method: str = "temporal",
+    top_n: int = 1,
+    min_improvement: float = 0.5,
+    on_progress: Optional[callable] = None,
+) -> list[dict[str, Any]]:
+    """Predict the next draw combination.
+
+    Args:
+        method: "temporal" for ML-based prediction, "engine" for Frankenstein.
+        top_n: Number of alternative combinations to return.
+        min_improvement: Minimum improvement over baseline to report warning.
+        on_progress: Optional callback(current, total) for training progress.
+
+    Returns:
+        List of dicts with keys: numbers, confidence, method, total_score (engine only).
+
+    Raises:
+        DataError: If database is missing or has insufficient data.
+    """
+    if method == "engine":
+        return _predict_engine(top_n)
+
+    # Temporal method
+    df = load_history()
+
+    if len(df) < 50:
+        raise DataError(
+            f"Solo hay {len(df)} sorteos en la base de datos. "
+            "Se necesitan al menos 50 sorteos para una predicción temporal fiable."
+        )
+
+    df_sorted = df.sort_values("draw_date").reset_index(drop=True)
+
+    # Check if retrain is needed
+    if _needs_retrain(df_sorted):
+        model = train_temporal_model(df_sorted, on_progress=on_progress)
+        save_model(model, MODEL_PATH)
+    else:
+        model = load_model(MODEL_PATH)
+
+    # Build features for the next draw using fast vectorized approach
+    # Use ALL known draws to predict draw N+1 (which hasn't happened yet)
+    n_draws = len(df_sorted)
+    n_numbers = 40
+    # Precompute presence matrix
+    presence = np.zeros((n_draws, n_numbers), dtype=np.int64)
+    for t in range(n_draws):
+        for n in _get_draw_numbers(df_sorted, t):
+            presence[t, n - 1] = 1
+    cumulative = np.cumsum(presence, axis=0)
+
+    # Build features using ALL draws (n_prev = n_draws) to predict the next unseen draw
+    n_prev = n_draws
+
+    gaps = np.full(n_numbers, float(n_prev), dtype=np.float64)
+    for num_idx in range(n_numbers):
+        for look_back in range(n_prev - 1, -1, -1):
+            if presence[look_back, num_idx]:
+                gaps[num_idx] = float(n_prev - 1 - look_back)
+                break
+
+    cum = cumulative[n_prev - 1] if n_prev > 0 else np.zeros(n_numbers)
+    freq_all = cum / max(n_prev, 1)
+
+    start_10 = max(0, n_prev - 10)
+    count_10 = cum - (cumulative[start_10 - 1] if start_10 > 0 else 0)
+    freq_recent_10 = count_10 / max(n_prev - start_10, 1)
+
+    start_30 = max(0, n_prev - 30)
+    count_30 = cum - (cumulative[start_30 - 1] if start_30 > 0 else 0)
+    freq_recent_30 = count_30 / max(n_prev - start_30, 1)
+
+    autocorr = 0.0
+    # Autocorrelation between last two known draws
+    if n_prev >= 2:
+        autocorr = float(np.sum(presence[n_prev - 2] & presence[n_prev - 1]))
+
+    draw_idx = 1.0  # Latest possible draw index
+
+    X_pred = np.array([np.concatenate([
+        gaps, freq_recent_10, freq_recent_30, freq_all,
+        [autocorr, draw_idx],
+    ])], dtype=np.float64)
+
+    # Get probabilities
+    proba_list = model.predict_proba(X_pred)  # list of 40 arrays, each shape (1, 2)
+    probabilities = np.array([p[0][1] for p in proba_list])  # prob of class 1 per number
+
+    # Select top-N combinations
+    results = []
+    if top_n == 1:
+        top_indices = np.argsort(probabilities)[-6:][::-1]
+        top_nums = sorted(top_indices + 1)
+        confs = [float(probabilities[i]) for i in top_indices]
+        sorted_confs = [float(probabilities[i - 1]) for i in top_nums]
+        results.append({
+            "numbers": top_nums,
+            "confidence": sorted_confs,
+            "method": "temporal",
+        })
+    else:
+        # Generate multiple candidates by sampling
+        candidates = []
+        for _ in range(top_n * 5):  # generate more, keep top
+            nums = set()
+            while len(nums) < 6:
+                r = np.random.random()
+                # Weight by probability
+                cumsum = np.cumsum(probabilities)
+                cumsum = cumsum / cumsum[-1]
+                idx = np.searchsorted(cumsum, r)
+                if 0 <= idx < 40:
+                    nums.add(int(idx + 1))
+            arr = sorted(nums)
+            conf = float(np.mean([probabilities[n - 1] for n in arr]))
+            candidates.append((arr, conf))
+
+        candidates.sort(key=lambda x: -x[1])
+        for arr, conf in candidates[:top_n]:
+            results.append({
+                "numbers": arr,
+                "confidence": [float(probabilities[n - 1]) for n in arr],
+                "method": "temporal",
+            })
+
+    return results
+
+
+def _predict_engine(top_n: int = 1) -> list[dict[str, Any]]:
+    """Predict using the classic Frankenstein engine."""
+    results = []
+    for _ in range(top_n):
+        combo = generate_frankenstein(50000)
+        score = score_combo(combo)
+        results.append({
+            "numbers": combo,
+            "confidence": [],
+            "method": "engine",
+            "total_score": score,
+        })
+    return results
+
+
+def predict_dream(df: Optional[pd.DataFrame] = None) -> tuple[int, float]:
+    """Predict the dream number based on historical frequency.
+
+    Args:
+        df: Optional DataFrame. Loads from DB if not provided.
+
+    Returns:
+        Tuple of (dream_number, confidence).
+    """
+    if df is None:
+        df = load_history()
+
+    # Frequency-based prediction
+    dream_counts = {}
+    for i in range(1, 6):
+        dream_counts[i] = int((df["dream"] == i).sum())
+
+    total = sum(dream_counts.values())
+    if total == 0:
+        return 3, 0.2  # default fallback
+
+    best_dream = max(dream_counts, key=dream_counts.get)
+    confidence = dream_counts[best_dream] / total
+    return best_dream, confidence
+
+
+def get_walk_forward_report(
+    on_progress: Optional[callable] = None,
+) -> Any:
+    """Run walk-forward validation and return report."""
+    from eurodreams.ml.evaluate import walk_forward_validation as wfv
+
+    df = load_history()
+    df_sorted = df.sort_values("draw_date").reset_index(drop=True)
+    return wfv(df_sorted, on_progress=on_progress)

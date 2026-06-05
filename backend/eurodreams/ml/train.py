@@ -4,12 +4,15 @@ Provides:
 - train_test_split_temporal(): Chronological train/test split
 - train_model(): Train sklearn Random Forest on historical patterns
 - _build_features(): Feature engineering for ML
+- build_temporal_features(): Temporal feature engineering for prediction
+- train_temporal_model(): Train MultiOutputClassifier for next-draw prediction
 """
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestRegressor
-from typing import Tuple, Any
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.multioutput import MultiOutputClassifier
+from typing import Any, Callable, Optional, Tuple
 
 from eurodreams.engine.generator import score_combo
 
@@ -142,3 +145,204 @@ def train_model(
     y_pred = model.predict(X_test)
 
     return model, y_train, y_test, y_pred
+
+
+def _get_draw_numbers(df: pd.DataFrame, idx: int) -> list[int]:
+    """Extract the 6 numbers from a draw at position idx."""
+    return [int(df.iloc[idx][f"n{i}"]) for i in range(1, 7)]
+
+
+def _draw_contains(df: pd.DataFrame, idx: int, n: int) -> bool:
+    """Check if draw at idx contains number n."""
+    return n in _get_draw_numbers(df, idx)
+
+
+def _count_neighbors(arr: list[int]) -> int:
+    """Count physical grid neighbor pairs in a combination."""
+    pairs = 0
+    for i in range(len(arr)):
+        for j in range(i + 1, len(arr)):
+            ra, ca = (arr[i] - 1) // 5, (arr[i] - 1) % 5
+            rb, cb = (arr[j] - 1) // 5, (arr[j] - 1) % 5
+            dr, dc = abs(ra - rb), abs(ca - cb)
+            if dr <= 1 and dc <= 1 and not (dr == 0 and dc == 0):
+                pairs += 1
+    return pairs
+
+
+def build_temporal_features(df: pd.DataFrame, target_idx: int) -> np.ndarray:
+    """Build temporal feature vector for predicting draw at target_idx.
+
+    Features (162 total):
+    - gaps[40]: draws since each number last appeared
+    - freq_recent_10[40]: frequency in last 10 draws
+    - freq_recent_30[40]: frequency in last 30 draws
+    - freq_all[40]: total historical frequency
+    - autocorr_prev: numbers repeated from previous draw
+    - draw_idx: sequential index normalized [0, 1]
+
+    Args:
+        df: DataFrame of all draws sorted chronologically.
+        target_idx: Index of the draw to predict.
+
+    Returns:
+        Feature vector of shape (162,).
+    """
+    prev_df = df.iloc[:target_idx]  # all draws before target
+    n_prev = len(prev_df)
+    n_all = len(df)
+
+    gaps: list[float] = []
+    freq_recent_10: list[float] = []
+    freq_recent_30: list[float] = []
+    freq_all: list[float] = []
+
+    for n in range(1, 41):
+        # Gap: draws since n last appeared
+        gap = n_prev
+        for i in range(n_prev - 1, -1, -1):
+            if _draw_contains(prev_df, i, n):
+                gap = n_prev - 1 - i
+                break
+        gaps.append(float(gap))
+
+        # Frequency in last 10
+        window_10 = prev_df.tail(10) if n_prev >= 10 else prev_df
+        recent_10 = sum(1 for i in range(len(window_10)) if _draw_contains(window_10, i, n))
+        freq_recent_10.append(recent_10 / max(len(window_10), 1))
+
+        # Frequency in last 30
+        window_30 = prev_df.tail(30) if n_prev >= 30 else prev_df
+        recent_30 = sum(1 for i in range(len(window_30)) if _draw_contains(window_30, i, n))
+        freq_recent_30.append(recent_30 / max(len(window_30), 1))
+
+        # Total historical frequency (count all occurrences)
+        total_count = sum(1 for i in range(n_prev) if _draw_contains(prev_df, i, n))
+        freq_all.append(total_count / max(n_prev, 1))
+
+    # Autocorrelation: numbers repeated from draw target_idx-1 to target_idx
+    autocorr_prev = 0.0
+    if target_idx >= 1:
+        prev_nums = set(_get_draw_numbers(df, target_idx - 1))
+        curr_nums = set(_get_draw_numbers(df, target_idx))
+        autocorr_prev = float(len(prev_nums & curr_nums))
+
+    # Draw index normalized
+    draw_idx = target_idx / max(n_all - 1, 1)
+
+    features = gaps + freq_recent_10 + freq_recent_30 + freq_all + [autocorr_prev, draw_idx]
+    return np.array(features, dtype=np.float64)
+
+
+def _build_temporal_training_data(
+    df: pd.DataFrame, min_train: int = 50
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Build temporal feature matrix and target labels for all samples.
+
+    For each t from min_train to len(df)-1:
+    - X: build_temporal_features(df, t)
+    - y: binary vector [40] where 1 indicates number appears in draw t
+
+    Returns:
+        Tuple of (X_matrix, y_matrix).
+    """
+    n_draws = len(df)
+    n_numbers = 40
+
+    # Precompute per-draw number presence for fast lookup
+    # presence[t][n] = 1 if number n appears in draw t
+    presence = np.zeros((n_draws, n_numbers), dtype=np.int64)
+    for t in range(n_draws):
+        for n in _get_draw_numbers(df, t):
+            presence[t, n - 1] = 1
+
+    X_list: list[np.ndarray] = []
+    y_list: list[np.ndarray] = []
+
+    for t in range(min_train, n_draws):
+        n_prev = t
+
+        # Gaps: for each number, find most recent appearance before t
+        gaps = np.full(n_numbers, float(n_prev), dtype=np.float64)
+        for num_idx in range(n_numbers):
+            for look_back in range(n_prev - 1, -1, -1):
+                if presence[look_back, num_idx]:
+                    gaps[num_idx] = float(n_prev - 1 - look_back)
+                    break
+
+        # Frequency features using cumulative sums
+        cum_presence = np.cumsum(presence[:t], axis=0)
+
+        # freq_all
+        total_counts = cum_presence[-1] if t > 0 else np.zeros(n_numbers)
+        freq_all = total_counts / max(t, 1)
+
+        # freq_recent_10
+        start_10 = max(0, t - 10)
+        count_10 = cum_presence[t - 1] - (cum_presence[start_10 - 1] if start_10 > 0 else 0)
+        freq_recent_10 = count_10 / max(t - start_10, 1)
+
+        # freq_recent_30
+        start_30 = max(0, t - 30)
+        count_30 = cum_presence[t - 1] - (cum_presence[start_30 - 1] if start_30 > 0 else 0)
+        freq_recent_30 = count_30 / max(t - start_30, 1)
+
+        # Autocorrelation
+        autocorr_prev = 0.0
+        if t >= 1:
+            prev_mask = presence[t - 1]
+            curr_mask = presence[t]
+            autocorr_prev = float(np.sum(prev_mask & curr_mask))
+
+        # Draw index
+        draw_idx = t / max(n_draws - 1, 1)
+
+        X_list.append(np.concatenate([
+            gaps, freq_recent_10, freq_recent_30, freq_all,
+            [autocorr_prev, draw_idx],
+        ]))
+
+        # Target: presence of each number in draw t
+        y_list.append(presence[t])
+
+    return np.array(X_list, dtype=np.float64), np.array(y_list, dtype=np.int64)
+
+
+def train_temporal_model(
+    df: pd.DataFrame,
+    on_progress: Optional[Callable[[int, int], None]] = None,
+) -> MultiOutputClassifier:
+    """Train a MultiOutputClassifier for next-draw prediction.
+
+    Uses ALL available data (not walk-forward — that is walk_forward_validation).
+    The model stores n_draws_ as an attribute for version detection.
+
+    Args:
+        df: DataFrame of draws sorted chronologically.
+        on_progress: Optional callback(current_step, total_steps).
+
+    Returns:
+        Trained MultiOutputClassifier.
+    """
+    df_sorted = df.sort_values("draw_date").reset_index(drop=True)
+    min_train = min(50, len(df_sorted) // 2)
+
+    total = len(df_sorted)
+    if on_progress:
+        on_progress(0, total)
+
+    X, y = _build_temporal_training_data(df_sorted, min_train=min_train)
+
+    if on_progress:
+        on_progress(total // 2, total)
+
+    model = MultiOutputClassifier(
+        RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42, n_jobs=-1)
+    )
+    model.fit(X, y)
+    model.n_draws_ = len(df_sorted)
+
+    if on_progress:
+        on_progress(total, total)
+
+    return model

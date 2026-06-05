@@ -10,7 +10,13 @@ uv run eurodreams load     # Download historical data
 uv run eurodreams stats    # Show summary statistics
 uv run eurodreams score 1 8 15 22 30 37  # Score a combination
 uv run eurodreams validate # Validate against historical draws
-uv run eurodreams train    # Train a Random Forest model
+uv run eurodreams train    # Train a Frankenstein score predictor
+
+# NEW: Temporal ML Prediction
+uv run eurodreams predict --method temporal    # ML-based next-draw prediction
+uv run eurodreams predict --method engine      # Frankenstein engine prediction
+uv run eurodreams predict --compare            # Compare both methods
+uv run eurodreams predict --method temporal --top 5  # Top 5 alternatives
 ```
 
 ## Architecture
@@ -32,7 +38,8 @@ backend/
   Weights (×1/×2/×3) based on historical compliance frequency. Max score: 42.
 - **ml**: Trains sklearn Random Forest on temporal train/test split (80/20 by chronology).
   Reports MAE and Kolmogorov-Smirnov distribution distance.
-- **cli**: 6 commands via `uv run eurodreams <command>`
+  **NEW: `predict.py`** — MultiOutputClassifier para predicción del próximo sorteo con walk-forward validation.
+- **cli**: 7 comandos via `uv run eurodreams <command>`
 
 ## Tech Stack
 
