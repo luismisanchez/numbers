@@ -29,9 +29,9 @@ description: "Task list for FastAPI Sidecar API feature implementation"
 
 **Purpose**: Inicialización del módulo FastAPI y dependencias
 
-- [ ] T001 Add fastapi and uvicorn dependencies to backend/pyproject.toml
-- [ ] T002 Create backend/api/__init__.py with module docstring
-- [ ] T003 Create backend/api/schemas/__init__.py and backend/api/services/__init__.py with package exports
+- [X] T001 Add fastapi and uvicorn dependencies to backend/pyproject.toml
+- [X] T002 Create backend/api/__init__.py with module docstring
+- [X] T003 Create backend/api/schemas/__init__.py and backend/api/services/__init__.py with package exports
 
 ---
 
@@ -41,8 +41,8 @@ description: "Task list for FastAPI Sidecar API feature implementation"
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T004 Create Pydantic response schemas in backend/api/schemas/responses.py: PredictionResponse, DreamResponse, WalkForwardReportResponse, TrainingStatusResponse, HealthResponse, StatsResponse, ProvenanceResponse, ErrorResponse
-- [ ] T005 [P] Implement MLService class in backend/api/services/ml_service.py: carga bajo demanda del modelo, detección de datos nuevos (FR-010), entrenamiento asíncrono en thread separado con estado compartido (threading.Lock), polling de progreso
+- [X] T004 Create Pydantic response schemas in backend/api/schemas/responses.py: PredictionResponse, DreamResponse, WalkForwardReportResponse, TrainingStatusResponse, HealthResponse, StatsResponse, ProvenanceResponse, ErrorResponse
+- [X] T005 [P] Implement MLService class in backend/api/services/ml_service.py: carga bajo demanda del modelo, detección de datos nuevos (FR-010), entrenamiento asíncrono en thread separado con estado compartido (threading.Lock), polling de progreso
 
 **Checkpoint**: Foundation ready — servicio ML y schemas listos
 
@@ -56,9 +56,9 @@ description: "Task list for FastAPI Sidecar API feature implementation"
 
 ### Implementation for User Story 1
 
-- [ ] T006 [US1] Implement GET /api/py/predict endpoint in backend/api/routers/predict.py: acepta method y top como query params, delega en MLService (services/ml_service.py), devuelve 200 con PredictionResponse (incluyendo disclaimer FR-008 / Principio IV) o 202 con Location: /api/py/training/status
-- [ ] T007 [US1] Implement GET /api/py/training/status endpoint in backend/api/routers/predict.py: devuelve TrainingStatusResponse con progreso actual del entrenamiento asíncrono
-- [ ] T008 [US1] Create backend/api/main.py with FastAPI app: CORS middleware configurado para localhost:3000 (FR-011), inclusión de routers, lifespan handler para startup/shutdown
+- [X] T006 [US1] Implement GET /api/py/predict endpoint in backend/api/routers/predict.py: acepta method y top como query params, delega en MLService (services/ml_service.py), devuelve 200 con PredictionResponse (incluyendo disclaimer FR-008 / Principio IV) o 202 con Location: /api/py/training/status
+- [X] T007 [US1] Implement GET /api/py/training/status endpoint in backend/api/routers/predict.py: devuelve TrainingStatusResponse con progreso actual del entrenamiento asíncrono
+- [X] T008 [US1] Create backend/api/main.py with FastAPI app: CORS middleware configurado para localhost:3000 (FR-011), inclusión de routers, lifespan handler para startup/shutdown
 
 **Checkpoint**: User Story 1 complete — predict endpoint funcional con polling
 
@@ -72,9 +72,9 @@ description: "Task list for FastAPI Sidecar API feature implementation"
 
 ### Implementation for User Story 2
 
-- [ ] T009 [P] [US2] Implement GET /api/py/health endpoint in backend/api/routers/health.py: devuelve estado del servidor, si el modelo está cacheado, número de draws, y estado de entrenamiento
-- [ ] T010 [P] [US2] Implement GET /api/py/stats endpoint in backend/api/routers/stats.py: carga datos desde load_history(), calcula summary_statistics(), devuelve JSON con total_draws, date_range, hot_numbers, cold_numbers, dream_frequencies
-- [ ] T011 [US2] Implement GET /api/py/provenance endpoint in backend/api/routers/stats.py: devuelve source_url, retrieved_at, parser_version desde la tabla provenance de SQLite
+- [X] T009 [P] [US2] Implement GET /api/py/health endpoint in backend/api/routers/health.py: devuelve estado del servidor, si el modelo está cacheado, número de draws, y estado de entrenamiento
+- [X] T010 [P] [US2] Implement GET /api/py/stats endpoint in backend/api/routers/stats.py: carga datos desde load_history(), calcula summary_statistics(), devuelve JSON con total_draws, date_range, hot_numbers, cold_numbers, dream_frequencies
+- [X] T011 [US2] Implement GET /api/py/provenance endpoint in backend/api/routers/stats.py: devuelve source_url, retrieved_at, parser_version desde la tabla provenance de SQLite
 
 **Checkpoint**: User Story 2 complete — todos los endpoints funcionales
 
@@ -84,9 +84,9 @@ description: "Task list for FastAPI Sidecar API feature implementation"
 
 **Purpose**: Integración con Next.js, documentación, y validación final
 
-- [ ] T012 Añadir rewrite rule en next.config.ts para redirigir /api/py/* a http://127.0.0.1:8000/api/py/*
-- [ ] T013 Ejecutar validación completa: health → predict (cold) → training/status (polling) → predict (warm) → stats → provenance → engine
-- [ ] T014 Actualizar backend/README.md con instrucciones para arrancar el servidor FastAPI
+- [X] T012 Añadir rewrite rule en next.config.ts para redirigir /api/py/* a http://127.0.0.1:8000/api/py/*
+- [X] T013 Ejecutar validación completa: health → predict (cold) → training/status (polling) → predict (warm) → stats → provenance → engine
+- [X] T014 Actualizar backend/README.md con instrucciones para arrancar el servidor FastAPI
 
 ---
 

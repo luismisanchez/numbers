@@ -1,0 +1,137 @@
+"""MLService: singleton service for model lifecycle management.
+
+Handles:
+- Lazy loading of the trained model (first /predict)
+- Async training in a background thread (threading.Lock for safety)
+- Progress polling via training_state dict
+- Auto-detection of new draws in DB (FR-010)
+"""
+
+import threading
+import time
+from typing import Any, Optional
+
+from eurodreams.data.loader import load_history, DataError
+from eurodreams.ml.predict import (
+    predict_combination, predict_dream, _get_provenance_info,
+)
+from eurodreams.ml.evaluate import WalkForwardReport
+from eurodreams.data.loader import summary_statistics
+
+
+class MLService:
+    """Singleton service managing model lifecycle and predictions."""
+
+    def __init__(self):
+        self._model: Any = None
+        self._report: Optional[WalkForwardReport] = None
+        self._n_draws: int = 0  # track DB draw count for retrain detection
+        self._lock = threading.Lock()
+        self.training_state: dict = {
+            "status": "idle",
+            "progress": 0,
+            "total": 0,
+            "result": None,
+            "detail": None,
+        }
+
+    def _train_in_background(self) -> None:
+        """Run model training + walk-forward in a background thread."""
+        with self._lock:
+            self.training_state["status"] = "training"
+            self.training_state["progress"] = 0
+            self.training_state["total"] = 1
+
+        def on_progress(cur: int, total: int) -> None:
+            with self._lock:
+                self.training_state["progress"] = cur
+                self.training_state["total"] = total
+
+        try:
+            model, report = predict_combination(
+                method="temporal", top_n=1, on_progress=on_progress
+            )
+            # Capture n_draws for retrain detection
+            df = load_history()
+            with self._lock:
+                self._model = model
+                self._report = report
+                self._n_draws = len(df)
+                self.training_state["status"] = "complete"
+                self.training_state["progress"] = self.training_state["total"]
+        except Exception as e:
+            with self._lock:
+                self.training_state["status"] = "error"
+                self.training_state["detail"] = str(e)
+
+    def get_or_train_model(self) -> bool:
+        """Ensure model is loaded; start async training if needed.
+
+        Returns:
+            True if model is ready, False if training just started.
+        """
+        with self._lock:
+            if self._model is not None:
+                # Check if retrain needed
+                try:
+                    df = load_history()
+                    if len(df) != self._n_draws:
+                        # New data — retrain
+                        self._model = None
+                        self._report = None
+                        self._n_draws = 0
+                    else:
+                        return True
+                except DataError:
+                    return False
+
+        # No model or stale — start async training
+        thread = threading.Thread(target=self._train_in_background, daemon=True)
+        thread.start()
+        return False
+
+    def get_training_status(self) -> dict:
+        """Return current training state (thread-safe)."""
+        with self._lock:
+            return dict(self.training_state)
+
+    def predict(
+        self, method: str = "temporal", top_n: int = 1
+    ) -> Optional[tuple[Any, Any]]:
+        """Run prediction using cached model.
+
+        Returns:
+            Tuple of (results, WalkForwardReport) or None if model not ready.
+        """
+        with self._lock:
+            if self._model is None:
+                return None
+            # predict_combination returns (results, report)
+            results, report = predict_combination(
+                method=method, top_n=top_n
+            )
+            # Use cached report if temporal, keep engine report as-is
+            if method == "temporal" and self._report:
+                report = self._report
+            return results, report
+
+    def get_provenance(self) -> dict:
+        """Return data provenance from DB."""
+        return _get_provenance_info()
+
+    def get_stats(self) -> dict:
+        """Return summary statistics from DB."""
+        df = load_history()
+        return summary_statistics(df)
+
+    def get_draws_count(self) -> int:
+        """Return total draws in DB."""
+        try:
+            df = load_history()
+            return len(df)
+        except DataError:
+            return 0
+
+
+# Singleton instance — shared across all routers
+ml_service = MLService()

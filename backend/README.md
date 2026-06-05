@@ -19,8 +19,63 @@ uv run eurodreams predict --compare            # Compare both methods
 uv run eurodreams predict --method temporal --top 5  # Top 5 alternatives
 ```
 
-## Architecture
+## FastAPI Sidecar API
 
+The project includes a **FastAPI sidecar** server that exposes ML predictions, statistics, and data provenance as REST endpoints for the Next.js frontend.
+
+### Architecture
+
+```
+[Browser] → Next.js (port 3000)
+                ↓ rewrite /api/py/*
+          FastAPI (port 8000, loopback)
+                ↓
+          Python ML modules + SQLite
+```
+
+Next.js rewrites `/api/py/*` → `http://127.0.0.1:8000/api/py/*`, making all API calls same-origin.
+
+### Running the server
+
+```bash
+cd backend/
+uv run uvicorn api.main:app --reload --port 8000
+```
+
+### Available endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/py/health` | GET | Server health, model cache status, draw count |
+| `/api/py/predict?method=temporal` | GET | ML prediction (returns 202 on cold start, poll `Location` header) |
+| `/api/py/predict?method=engine` | GET | Frankenstein engine prediction |
+| `/api/py/training/status` | GET | Poll training progress (for async model training) |
+| `/api/py/stats` | GET | Historical statistics (hot/cold numbers, dream frequencies) |
+| `/api/py/provenance` | GET | Data source provenance (URL, retrieval timestamp, parser version) |
+
+### Predict flow (cold start)
+
+1. First `/api/py/predict` returns **202 Accepted** with `Location: /api/py/training/status`
+2. Client polls `/api/py/training/status` until `status: "complete"`
+3. Retry `/api/py/predict` — returns **200 OK** with prediction data
+4. Subsequent predicts are instantaneous (model stays cached)
+
+### Type safety
+
+Generate TypeScript types from the OpenAPI schema:
+
+```bash
+npx openapi-typescript http://localhost:8000/openapi.json -o types/api.ts
+```
+
+### Running both servers
+
+```bash
+# Terminal 1: FastAPI
+cd backend && uv run uvicorn api.main:app --reload --port 8000
+
+# Terminal 2: Next.js
+cd .. && npm run dev
 ```
 backend/
 └── eurodreams/
