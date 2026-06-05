@@ -1,0 +1,7 @@
+pyproject.toml
+eurodreams.egg-info/PKG-INFO
+eurodreams.egg-info/SOURCES.txt
+eurodreams.egg-info/dependency_links.txt
+eurodreams.egg-info/entry_points.txt
+eurodreams.egg-info/requires.txt
+eurodreams.egg-info/top_level.txt
