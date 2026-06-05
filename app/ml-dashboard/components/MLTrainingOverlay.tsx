@@ -6,7 +6,7 @@ import { fetchTrainingStatus } from "@/lib/api/client"
 import type { TrainingStatusResponse } from "@/types/api"
 
 const POLL_INTERVAL = 3000
-const MAX_ATTEMPTS = 40
+const MAX_ATTEMPTS = 70
 
 interface MLTrainingOverlayProps {
   onComplete: () => void
