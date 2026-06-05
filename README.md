@@ -10,6 +10,23 @@ No tengo estudios en matemáticas ni estadística, solo curiosidad por los núme
 
 También puedes colaborar en el proyecto si lo deseas. No dudes en abrir un issue o enviar un pull request para convertir este proyecto en un monstruo completamente sin sentido. Cualquier propuesta será validada por algún modelo de IA ocioso.
 
+---
+
+## 📋 Tabla de contenidos
+
+- [El Algoritmo Frankenstein: 9 Reglas Ponderadas](#el-algoritmo-9-reglas-ponderadas-por-frecuencia-histórica)
+- [Modelo ML Temporal (Random Forest)](#modelo-ml-temporal-random-forest)
+- [ML Dashboard](#ml-dashboard)
+- [API Sidecar (FastAPI)](#api-sidecar-fastapi)
+- [Features implementadas](#features-implementadas)
+- [Roadmap](#roadmap)
+- [Fuente de datos](#fuente-de-datos)
+- [Juego Responsable](#juego-responsable)
+- [Disclaimer](#disclaimer)
+- [Créditos](#créditos)
+
+---
+
 ## El Algoritmo: 9 Reglas Ponderadas por Frecuencia Histórica
 
 El motor estadístico ("Frankenstein v4") evalúa cada combinación según **9 reglas calibradas empíricamente**. Cada regla otorga 0, 1 o 2 puntos base, multiplicados por un **peso** según la frecuencia de cumplimiento histórico.
@@ -48,18 +65,98 @@ En vez de maximizar el score (sobreajuste), el generador **busca combinaciones e
 
 Además, el motor usa **generación ponderada**: los números infrarrepresentados en el histórico reciben una probabilidad ligeramente mayor (regresión suave a la media).
 
-## Fundamentos Estadísticos
+---
 
-El algoritmo se apoya en los siguientes principios y leyes estadísticas:
+## Modelo ML Temporal (Random Forest)
 
-| Principio | Aplicación en el algoritmo |
-|---|---|
-| [**Ley de los Grandes Números**](https://es.wikipedia.org/wiki/Ley_de_los_grandes_n%C3%BAmeros) | A medida que crece el número de sorteos, las frecuencias observadas convergen a las probabilidades teóricas. Es la base para usar el histórico como referencia fiable |
-| [**Regresión a la Media**](https://es.wikipedia.org/wiki/Regresi%C3%B3n_a_la_media) | Los números infrarrepresentados recibirán más peso en la generación, asumiendo que tenderán a equilibrarse. Fórmula: `peso = (freq_esperada / freq_real)^0.5` |
-| [**Teorema Central del Límite**](https://es.wikipedia.org/wiki/Teorema_del_l%C3%ADmite_central) | La suma de 6 números aleatorios sigue una distribución aproximadamente normal (campana), lo que justifica el rango ideal [110-136] centrado en la media ~123 |
-| [**Distribución Uniforme Discreta**](https://es.wikipedia.org/wiki/Distribuci%C3%B3n_uniforme_discreta) | Punto de partida teórico: en un sorteo justo, cada número tiene probabilidad 1/40. Las desviaciones observadas son la materia prima del análisis |
-| [**Análisis de Clustering Espacial**](https://en.wikipedia.org/wiki/Spatial_analysis#Spatial_cluster_analysis) | Las reglas de vecinos en grid y dispersión por filas/columnas evalúan la dispersión bidimensional de los números en el boleto físico |
-| [**Prueba Chi-cuadrado**](https://es.wikipedia.org/wiki/Prueba_%CF%87%C2%B2) | Inspiración para comparar distribuciones observadas (patrones de décadas, paridad, terminaciones) contra las distribuciones esperadas por azar |
+Paralelamente al engine Frankenstein, el proyecto incluye un **modelo de Machine Learning** que predice combinaciones usando un **Random Forest** con 40 salidas binarias (una por número).
+
+### Arquitectura
+
+```
+MultiOutputClassifier
+  └── 40 × RandomForestClassifier (100 trees, max_depth=10)
+        └── Features: gaps, frecuencias, autocorrelación
+```
+
+### Features (162-172)
+
+| Categoría | Features | Descripción |
+|-----------|----------|-------------|
+| 🟦 gaps | 40 | Sorteos desde la última aparición de cada número |
+| 🟩 frecuencias | 120 | Frecuencia en últimas 10, 30, y total de cada número |
+| 🟨 meta | 2 | Autocorrelación entre sorteos consecutivos, índice temporal |
+| 🩷 Frankenstein | 10 (opt) | Puntuaciones de las 9 reglas + total (si aplica) |
+
+### Pipeline
+
+1. **Entrenamiento**: Walk-forward validation (~220 folds) con misma semilla (random_state=42)
+2. **Comparación**: `run_comparison()` entrena dos modelos (con/sin features Frankenstein) y despliega el ganador
+3. **Predicción**: Genera 10 candidatos mediante muestreo ponderado, filtra por puntuación Frankenstein (zona ideal 25-35/42)
+4. **Post-filtro Frankenstein**: Elige la mejor combinación entre las top 10 según las reglas estructurales
+
+### Resultados
+
+- **Mean hits**: ~0.93/6 (vs ~0.90 baseline por frecuencia)
+- **Modelo baseline**: Las features Frankenstein no mejoraron la precisión (empate técnico)
+- **Importancia dominante**: `freq_all_NN` (frecuencia histórica) — las 15 features más importantes son frecuencias
+- **Autocorrelación real**: Media observada 0.94/6 vs 0.90 esperado — prácticamente aleatoria
+
+---
+
+## ML Dashboard
+
+El **ML Dashboard** (`/ml-dashboard`) es una interfaz independiente que muestra:
+
+- **Boleto blanco** con la predicción ML (mismo estilo visual que el Generador EuroDreams)
+- **Métricas walk-forward**: mean hits, mejora, error, desviación
+- **Estadísticas**: números calientes/fríos, frecuencias del Número Sueño
+- **Procedencia de datos**: fuente, fecha, versión del parser
+- **Importancia de features**: top 15 features del modelo, coloreadas por categoría
+- **Reentrenar modelo**: fuerza un nuevo entrenamiento con comparación completa
+
+---
+
+## API Sidecar (FastAPI)
+
+La API ML corre como un **sidecar** en el puerto 8000, con proxying desde Next.js (`/api/py/*` → `localhost:8000`).
+
+| Endpoint | Descripción |
+|----------|-------------|
+| `GET /api/py/predict` | Predicción temporal (ML) o engine |
+| `GET /api/py/health` | Estado del servidor y modelo |
+| `GET /api/py/training/status` | Progreso del entrenamiento asíncrono |
+| `POST /api/py/retrain` | Forzar reentrenamiento |
+| `GET /api/py/stats` | Estadísticas históricas |
+| `GET /api/py/provenance` | Procedencia de los datos |
+| `GET /api/py/feature-importance` | Importancia de features del modelo |
+
+---
+
+## Features implementadas
+
+| # | Feature | Estado |
+|---|---------|--------|
+| 001 | Backtesting histórico Monte Carlo | ✅ |
+| 002 | Corrección vulnerabilidades npm | ✅ |
+| 003 | Backend Python ML | ✅ |
+| 004 | Modelo temporal ML (Random Forest) | ✅ |
+| 005 | API Sidecar FastAPI | ✅ |
+| 006 | Frontend ML Dashboard | ✅ |
+| 007 | Rediseño visual ML Dashboard | ✅ |
+| 008 | Features Frankenstein en modelo ML | ✅ |
+| 009 | Explorador de importancia de features | ✅ |
+| 010 | Post-filtro Frankenstein (ML + engine) | ✅ |
+
+---
+
+## Roadmap
+
+- [ ] Engine vs ML: comparativa visual en el dashboard
+- [ ] Refresco de datos desde el frontend
+- [ ] Navegación entre semanas históricas
+
+---
 
 ## Validación del algoritmo
 
@@ -69,245 +166,53 @@ El script `analyze_history.js` valida las 9 reglas contra los sorteos histórico
 $ node analyze_history.js
 ```
 
-<details open>
-<summary>📊 Ejemplo de salida (254 sorteos — abril 2026)</summary>
+<details>
+<summary>📊 Distribución de puntuación Frankenstein (270 sorteos)</summary>
 
-```
-Obteniendo datos desde la API...
-Total sorteos analizados: 254
-
-=== REGLA 1: SUMA ===
-Media: 122.8 | Min: 48 | Max: 185
-En rango [110-136]: 102/254 (40.2%)
-Distribucion:
-  100-109: 23 (9.1%)
-  110-119: 35 (13.8%)
-  120-129: 36 (14.2%)
-  130-139: 43 (16.9%)
-  140-149: 28 (11.0%)
-  150-159: 21 (8.3%)
-  160-169: 8 (3.1%)
-  170-179: 7 (2.8%)
-  180-189: 2 (0.8%)
-  40-49: 1 (0.4%)
-  50-59: 1 (0.4%)
-  60-69: 6 (2.4%)
-  70-79: 6 (2.4%)
-  80-89: 14 (5.5%)
-  90-99: 23 (9.1%)
-P10=87 P25=105 P50=125 P75=140 P90=154
-
-=== REGLA 2: PARIDAD ===
-  3P/3I: 98 (38.6%)
-  2P/4I: 58 (22.8%)
-  4P/2I: 47 (18.5%)
-  5P/1I: 24 (9.4%)
-  1P/5I: 22 (8.7%)
-  0P/6I: 3 (1.2%)
-  6P/0I: 2 (0.8%)
-
-=== REGLA 3: DÉCADAS [1-10][11-20][21-30][31-40] ===
-  [2-2-1-1]: 91 (35.8%)
-  [3-2-1-0]: 83 (32.7%)
-  [3-1-1-1]: 31 (12.2%)
-  [2-2-2-0]: 25 (9.8%)
-  [4-1-1-0]: 10 (3.9%)
-  [4-2-0-0]: 7 (2.8%)
-  [3-3-0-0]: 5 (2.0%)
-  [5-1-0-0]: 2 (0.8%)
-
-=== REGLA 4: PAREJAS CONSECUTIVAS ===
-  0 pareja(s): 114 (44.9%)
-  1 pareja(s): 108 (42.5%)
-  2 pareja(s): 30 (11.8%)
-  3 pareja(s): 2 (0.8%)
-
-=== REGLA 5: TERMINACIONES ÚNICAS ===
-  3 terminaciones: 7 (2.8%)
-  4 terminaciones: 64 (25.2%)
-  5 terminaciones: 130 (51.2%)
-  6 terminaciones: 53 (20.9%)
-
-=== REGLA 6: PATRÓN COLUMNAS ===
-  [1-1-2-2]: 112 (44.1%)
-  [1-2-3]: 46 (18.1%)
-  [1-1-1-3]: 34 (13.4%)
-  [1-1-1-1-2]: 34 (13.4%)
-  [2-2-2]: 11 (4.3%)
-  [1-1-4]: 11 (4.3%)
-  [2-4]: 3 (1.2%)
-  [3-3]: 2 (0.8%)
-  [1-5]: 1 (0.4%)
-
-=== REGLA 7: FILAS DISTINTAS ===
-  2 filas: 1 (0.4%)
-  3 filas: 15 (5.9%)
-  4 filas: 78 (30.7%)
-  5 filas: 131 (51.6%)
-  6 filas: 29 (11.4%)
-
-=== REGLA 8: GAPS ENTRE NÚMEROS ===
-Gap medio — Media: 5.82 | Gap máximo — Media: 12.61
-Ideal (mean 5-10, max ≤15): 148/254 (58.3%)
-
-=== REGLA 9: VECINOS GRID 8×5 ===
-  0 parejas: 18 (7.1%)
-  1 parejas: 48 (18.9%)
-  2 parejas: 88 (34.6%)
-  3 parejas: 49 (19.3%)
-  4 parejas: 27 (10.6%)
-  5 parejas: 18 (7.1%)
-  6 parejas: 3 (1.2%)
-  7 parejas: 2 (0.8%)
-  9 parejas: 1 (0.4%)
-
-=== NÚMERO SUEÑO ===
-  Sueño 1: 58 (22.8%)
-  Sueño 2: 44 (17.3%)
-  Sueño 3: 56 (22.0%)
-  Sueño 4: 47 (18.5%)
-  Sueño 5: 49 (19.3%)
-
-=== FRECUENCIA (media esperada: 38.1) ===
-Top 10 calientes:
-  N 8: 50
-  N23: 50
-  N19: 48
-  N21: 48
-  N37: 48
-  N15: 47
-  N24: 47
-  N 3: 43
-  N30: 42
-  N33: 42
-Top 10 fríos:
-  N16: 34
-  N20: 34
-  N31: 34
-  N39: 34
-  N 6: 33
-  N17: 33
-  N40: 33
-  N12: 28
-  N29: 27
-  N36: 27
-
-=== GAPS (sorteos desde última aparición) ===
-Más fríos:
-  N31: 25 sorteos
-  N40: 23 sorteos
-  N27: 16 sorteos
-  N10: 14 sorteos
-  N12: 13 sorteos
-  N25: 13 sorteos
-  N26: 13 sorteos
-  N18: 10 sorteos
-  N22: 10 sorteos
-  N38: 10 sorteos
-Más calientes:
-  N 2: 1 sorteos
-  N14: 1 sorteos
-  N28: 1 sorteos
-  N33: 1 sorteos
-  N 3: 0 sorteos
-  N 7: 0 sorteos
-  N 8: 0 sorteos
-  N19: 0 sorteos
-  N24: 0 sorteos
-  N29: 0 sorteos
-
-=== PUNTUACIÓN GLOBAL v4 (9 reglas ponderadas, max 42) ===
-  8/42: 1 sorteos (0.4%)
-  11/42: 1 sorteos (0.4%)
-  12/42: 1 sorteos (0.4%)
-  13/42: 2 sorteos (0.8%)
-  14/42: 4 sorteos (1.6%)
-  15/42: 3 sorteos (1.2%)
-  16/42: 5 sorteos (2.0%)
-  17/42: 5 sorteos (2.0%)
-  18/42: 1 sorteos (0.4%)
-  19/42: 9 sorteos (3.5%)
-  20/42: 5 sorteos (2.0%)
-  21/42: 1 sorteos (0.4%)
-  22/42: 12 sorteos (4.7%)
-  23/42: 7 sorteos (2.8%)
-  24/42: 7 sorteos (2.8%)
-  25/42: 12 sorteos (4.7%)
-  26/42: 16 sorteos (6.3%)
-  27/42: 13 sorteos (5.1%)
-  28/42: 17 sorteos (6.7%)
-  29/42: 12 sorteos (4.7%)
-  30/42: 16 sorteos (6.3%)
-  31/42: 18 sorteos (7.1%)
-  32/42: 12 sorteos (4.7%)
-  33/42: 19 sorteos (7.5%)
-  34/42: 11 sorteos (4.3%)
-  35/42: 13 sorteos (5.1%)
-  36/42: 5 sorteos (2.0%)
-  37/42: 5 sorteos (2.0%)
-  38/42: 9 sorteos (3.5%)
-  39/42: 4 sorteos (1.6%)
-  40/42: 5 sorteos (2.0%)
-  41/42: 2 sorteos (0.8%)
-  42/42: 1 sorteos (0.4%)
-```
+| Puntuación | Frecuencia |
+|------------|------------|
+| 25-27/42 | **15.9%** |
+| 28-30/42 | **17.8%** (moda) |
+| 31-35/42 | **17.5%** |
+| Zona ideal [25-35] | **~51%** |
 
 </details>
+
+---
+
+## Fundamentos Estadísticos
+
+| Principio | Aplicación en el algoritmo |
+|---|---|
+| [**Ley de los Grandes Números**](https://es.wikipedia.org/wiki/Ley_de_los_grandes_n%C3%BAmeros) | A medida que crece el número de sorteos, las frecuencias observadas convergen a las probabilidades teóricas |
+| [**Regresión a la Media**](https://es.wikipedia.org/wiki/Regresi%C3%B3n_a_la_media) | Los números infrarrepresentados recibirán más peso en la generación |
+| [**Teorema Central del Límite**](https://es.wikipedia.org/wiki/Teorema_del_l%C3%ADmite_central) | La suma de 6 números sigue una distribución aproximadamente normal |
+| [**Distribución Uniforme Discreta**](https://es.wikipedia.org/wiki/Distribuci%C3%B3n_uniforme_discreta) | En un sorteo justo, cada número tiene probabilidad 1/40 |
+| [**Análisis de Clustering Espacial**](https://en.wikipedia.org/wiki/Spatial_analysis#Spatial_cluster_analysis) | Reglas de vecinos en grid y dispersión por filas/columnas |
+| [**Prueba Chi-cuadrado**](https://es.wikipedia.org/wiki/Prueba_%CF%87%C2%B2) | Comparación de distribuciones observadas vs esperadas |
+
+---
 
 ## Fuente de datos
 
 Los datos históricos de sorteos se obtienen en tiempo real desde la web de [Lotoideas](https://www.lotoideas.com/eurodreams-resultados-historicos-de-todos-los-sorteos/). Agradecemos a su creador la recopilación y publicación de estos resultados de forma abierta.
 
+---
+
 ## ⚠️ Juego Responsable
 
 **El juego puede crear adicción.** Este generador no incrementa las posibilidades de ganar en ningún sorteo. Los resultados de cualquier lotería son **puramente aleatorios** y ningún análisis estadístico puede predecir el resultado de un sorteo futuro. Si decides jugar, hazlo siempre con moderación y dentro de tus posibilidades. Si lo necesitas, [PIDE AYUDA](https://pnsd.sanidad.gob.es/ciudadanos/informacion/otrasAdicciones/home.htm).
+
+---
 
 ## Disclaimer
 
 > Este proyecto es un **ejercicio realizado meramente por diversión** y con fines educativos. Se proporciona **"AS IS"** (tal cual), sin garantías de ningún tipo, expresas o implícitas. Los autores no se hacen responsables de ningún uso que se haga de esta herramienta. Publicado bajo la licencia más permisiva posible (Unlicense / dominio público).
 
+---
+
 ## Créditos
 
 - **Idea y concepto:** Luismi Sánchez
-- **Código:** Claude Opus 4.6 (Anthropic)
-
----
-
-## Tech stack
-
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
-## Getting Started
-
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Código:** Claude Opus 4.6 (Anthropic) y DeepSeek V4 Flash
+- **Stack:** Next.js 16 (React 19, TypeScript 5) + FastAPI (Python 3.14, scikit-learn)

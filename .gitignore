@@ -36,6 +36,15 @@ yarn-error.log*
 # vercel
 .vercel
 
+# Python backend
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+backend/data/eurodreams.db
+backend/eurodreams/models/*.pkl
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

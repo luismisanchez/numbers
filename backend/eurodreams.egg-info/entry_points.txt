@@ -1,0 +1,2 @@
+[console_scripts]
+eurodreams = eurodreams.cli.commands:main
