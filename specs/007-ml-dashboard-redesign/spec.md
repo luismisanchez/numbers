@@ -23,7 +23,7 @@ Un usuario visita el ML Dashboard y ve la predicción temporal presentada exacta
 
 1. **Given** el modelo está cacheado, **When** el usuario navega a `/ml-dashboard`, **Then** ve en la izquierda un boleto blanco con fondo degradado superior rosa-púrpura, título "EuroDreams" (como el original), matriz 5×8 de números 1-40 con los 6 predichos resaltados en gradiente rosa-púrpura con escala aumentada, y debajo la sección del Número Sueño en fondo ámbar.
 
-2. **Given** el modelo está cacheado, **When** se muestra el boleto, **Then** en el panel derecho ve las métricas walk-forward (mean_hits, improvement, MAE), el disclaimer de juego responsable, y un botón gradiente "Obtener nueva predicción" idéntico en estilo al botón "Generar Nueva Combinación" de la página principal.
+2. **Given** el modelo está cacheado, **When** se muestra el boleto, **Then** en el panel derecho ve las métricas walk-forward (mean_hits, improvement, MAE, std_hits), el disclaimer de juego responsable, y un botón gradiente "Obtener nueva predicción" idéntico en estilo al botón "Generar Nueva Combinación" de la página principal.
 
 3. **Given** el modelo está en entrenamiento (cold start), **When** el usuario navega a la página, **Then** ve un estado de carga con el mismo estilo visual (spinner, texto "Entrenando modelo...") que se reemplaza por el boleto al completarse.
 

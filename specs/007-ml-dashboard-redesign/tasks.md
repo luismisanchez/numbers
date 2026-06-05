@@ -54,7 +54,7 @@ description: "Task list for ML Dashboard Redesign feature implementation"
 ### Implementation for User Story 1
 
 - [ ] T003 [US1] Crear MLTicket en app/ml-dashboard/components/MLTicket.tsx: boleto blanco réplica del Generador — fondo blanco (bg-white rounded-3xl), barra degradada rosa-púrpura superior, título "EuroDreams", grid 5×8 de números 1-40 con los 6 predichos resaltados (gradiente rosa-púrpura, scale-110, ring blanco), Número Sueño en sección ámbar con círculos. Props: numbers, dream, loading, error, onRefresh. Estados: loading, success, error
-- [ ] T004 [P] [US1] Crear MLMetricsPanel en app/ml-dashboard/components/MLMetricsPanel.tsx: panel derecho unificado réplica del estilo de Auditoría Matemática — botón gradiente "Obtener nueva predicción" (from-pink-500 via-purple-500 to-indigo-500, hover scale, blur), métricas walk-forward en tarjetas oscuras (mean_hits, improvement, MAE, std_hits con colores verde/ámbar/rojo), disclaimer (FR-004), y contenedores para estadísticas y procedencia. Props: prediction, stats, provenance, loading states, onRefresh
+- [ ] T004 [P] [US1] Crear MLMetricsPanel en app/ml-dashboard/components/MLMetricsPanel.tsx: panel derecho unificado réplica del estilo de Auditoría Matemática — botón gradiente "Obtener nueva predicción" (from-pink-500 via-purple-500 to-indigo-500, hover scale, blur), métricas walk-forward en tarjetas oscuras (mean_hits, improvement, MAE, std_hits con colores verde/ámbar/rojo), disclaimer (FR-004), y contenedores para estadísticas y procedencia con estados de carga (spinner) hasta que los datos estén disponibles. Props: prediction, stats, provenance, loading states, onRefresh
 - [ ] T005 [US1] Crear MLTrainingOverlay en app/ml-dashboard/components/MLTrainingOverlay.tsx: overlay de cold start que ocupa la columna izquierda — spinner animado, texto "Entrenando modelo...", polling cada 3s a fetchTrainingStatus con máximo 40 intentos, barra de progreso, estado error con botón reintentar. Props: onComplete, onError (misma interfaz que TrainingProgress actual)
 - [ ] T006 [US1] Actualizar app/ml-dashboard/page.tsx: layout de dos columnas (md:grid-cols-12) — izquierda (col-span-5) con MLTicket o MLTrainingOverlay, derecha (col-span-7) con MLMetricsPanel. Carga stats y provenance en segundo plano. Botón "Obtener nueva predicción" en panel derecho dispara refresh de predicción. Fondo bg-slate-950 con gradiente radial consistente
 
@@ -71,7 +71,7 @@ description: "Task list for ML Dashboard Redesign feature implementation"
 ### Implementation for User Story 2
 
 - [ ] T007 [P] [US2] Integrar sección de estadísticas en MLMetricsPanel: añadir HotNumbers (top 10 en verde con icono TrendingUp), ColdNumbers (top 10 en rojo con icono TrendingDown), y DreamFrequencies (grid 5 columnas con %) dentro del panel derecho, con carga independiente y manejo de error por sección. Consume fetchStats desde lib/api/client.ts (ya existente)
-- [ ] T008 [P] [US2] Integrar bloque de procedencia en MLMetricsPanel: añadir ProvenanceBlock (source_url acortada, retrieved_at, parser_version) como sección dentro del panel derecho, con iconos ExternalLink, Calendar, Code. Consume fetchProvenance. Manejo de error independiente
+- [ ] T008 [US2] Integrar bloque de procedencia en MLMetricsPanel: añadir ProvenanceBlock (source_url acortada, retrieved_at, parser_version) como sección dentro del panel derecho, con iconos ExternalLink, Calendar, Code. Consume fetchProvenance. Manejo de error independiente
 
 **Checkpoint**: User Story 2 complete — panel derecho completo con todo el contenido
 
