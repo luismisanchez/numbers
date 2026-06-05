@@ -275,3 +275,55 @@ def walk_forward_validation(
         dist_distance=dist_val,
         score_distribution=score_dist,
     )
+
+
+@dataclass
+class ComparisonReport:
+    """Result of comparing models with and without Frankenstein features."""
+    with_frankenstein: WalkForwardReport
+    without_frankenstein: WalkForwardReport
+    winner: str  # "frankenstein" | "baseline" | "tie"
+    mean_hits_diff: float
+
+
+def run_comparison(
+    df: pd.DataFrame,
+    n_jobs: int = 4,
+) -> ComparisonReport:
+    """Train two models (with/without Frankenstein) and compare via walk-forward.
+
+    Uses the same seed (random_state=42) for both models to ensure
+    a deterministic comparison.
+
+    Args:
+        df: DataFrame of draws sorted chronologically.
+        n_jobs: Number of parallel folds (default: 4).
+
+    Returns:
+        ComparisonReport with both reports and the winner.
+    """
+    df_sorted = df.sort_values("draw_date").reset_index(drop=True)
+
+    # Model without Frankenstein features (baseline)
+    model_base = train_temporal_model(df_sorted, use_frankenstein=False)
+    report_base = walk_forward_validation(df_sorted, n_jobs=n_jobs)
+
+    # Model with Frankenstein features
+    model_fk = train_temporal_model(df_sorted, use_frankenstein=True)
+    report_fk = walk_forward_validation(df_sorted, n_jobs=n_jobs)
+
+    diff = report_fk.mean_hits - report_base.mean_hits
+
+    if diff > 0:
+        winner = "frankenstein"
+    elif diff < 0:
+        winner = "baseline"
+    else:
+        winner = "tie"
+
+    return ComparisonReport(
+        with_frankenstein=report_fk,
+        without_frankenstein=report_base,
+        winner=winner,
+        mean_hits_diff=diff,
+    )

@@ -15,6 +15,10 @@ from sklearn.multioutput import MultiOutputClassifier
 from typing import Any, Callable, Optional, Tuple
 
 from eurodreams.engine.generator import score_combo
+from eurodreams.ml.frankenstein_features import (
+    compute_frankenstein_features,
+    get_frankenstein_feature_count,
+)
 
 
 def train_test_split_temporal(
@@ -235,13 +239,17 @@ def build_temporal_features(df: pd.DataFrame, target_idx: int) -> np.ndarray:
 
 
 def _build_temporal_training_data(
-    df: pd.DataFrame, min_train: int = 50
+    df: pd.DataFrame, min_train: int = 50,
+    use_frankenstein: bool = True,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Build temporal feature matrix and target labels for all samples.
 
     For each t from min_train to len(df)-1:
     - X: build_temporal_features(df, t)
     - y: binary vector [40] where 1 indicates number appears in draw t
+
+    When use_frankenstein=True, appends 10 Frankenstein rule scores
+    (9 individual rules + total) to each feature vector.
 
     Returns:
         Tuple of (X_matrix, y_matrix).
@@ -297,10 +305,24 @@ def _build_temporal_training_data(
         # Draw index
         draw_idx = t / max(n_draws - 1, 1)
 
-        X_list.append(np.concatenate([
-            gaps, freq_recent_10, freq_recent_30, freq_all,
-            [autocorr_prev, draw_idx],
-        ]))
+        # Base feature vector
+        features = [gaps, freq_recent_10, freq_recent_30, freq_all,
+                     [autocorr_prev, draw_idx]]
+
+        # Append Frankenstein rule scores
+        if use_frankenstein:
+            draw_numbers = _get_draw_numbers(df, t)
+            fk_scores = compute_frankenstein_features(draw_numbers)
+            fk_array = np.array(
+                [fk_scores.get(f"score_{k}", 0.0) for k in
+                 ["sum", "parity", "decades", "endings", "rows",
+                  "columns", "consecutiveness", "gaps", "neighbors"]]
+                + [fk_scores.get("score_total", 0.0)],
+                dtype=np.float64,
+            )
+            features.append(fk_array)
+
+        X_list.append(np.concatenate(features))
 
         # Target: presence of each number in draw t
         y_list.append(presence[t])
@@ -311,6 +333,7 @@ def _build_temporal_training_data(
 def train_temporal_model(
     df: pd.DataFrame,
     on_progress: Optional[Callable[[int, int], None]] = None,
+    use_frankenstein: bool = True,
 ) -> MultiOutputClassifier:
     """Train a MultiOutputClassifier for next-draw prediction.
 
@@ -331,7 +354,8 @@ def train_temporal_model(
     if on_progress:
         on_progress(0, total)
 
-    X, y = _build_temporal_training_data(df_sorted, min_train=min_train)
+    X, y = _build_temporal_training_data(df_sorted, min_train=min_train,
+                                          use_frankenstein=use_frankenstein)
 
     if on_progress:
         on_progress(total // 2, total)

@@ -27,7 +27,7 @@ description: "Task list for Frankenstein ML Features implementation"
 
 **Purpose**: Crear el módulo que computa las features Frankenstein
 
-- [ ] T001 Crear backend/eurodreams/ml/frankenstein_features.py con función compute_frankenstein_features(numbers: list[int]) → dict[str, float]: para cada sorteo histórico (6 números + Número Sueño), llama a score_combo() del engine existente y devuelve las 9 puntuaciones individuales (score_sum, score_parity, score_decades, score_endings, score_rows, score_columns, score_consecutiveness, score_gaps, score_neighbors) más score_total
+- [X] T001 Crear backend/eurodreams/ml/frankenstein_features.py con función compute_frankenstein_features(numbers: list[int]) → dict[str, float]: para cada sorteo histórico (6 números + Número Sueño), llama a score_combo() del engine existente y devuelve las 9 puntuaciones individuales (score_sum, score_parity, score_decades, score_endings, score_rows, score_columns, score_consecutiveness, score_gaps, score_neighbors) más score_total
 
 **Note**: No se requieren nuevas dependencias. score_combo() ya existe en eurodreams/engine/generator.py.
 
@@ -37,7 +37,7 @@ description: "Task list for Frankenstein ML Features implementation"
 
 **Purpose**: Verificar que score_combo() funciona correctamente para todos los sorteos históricos
 
-- [ ] T002 Verificar que score_combo() acepta un array de 6 números + Número Sueño (7 elementos) y devuelve las 9 puntuaciones individuales con sus pesos. Ejecutar prueba rápida: uv run python3 -c "from eurodreams.engine.generator import score_combo; print(score_combo([1,8,15,22,30,37,3]))"
+- [X] T002 Verificar que score_combo() acepta un array de 6 números + Número Sueño (7 elementos) y devuelve las 9 puntuaciones individuales con sus pesos. Ejecutar prueba rápida: uv run python3 -c "from eurodreams.engine.generator import score_combo; print(score_combo([1,8,15,22,30,37,3]))"
 
 **Checkpoint**: Foundation ready — módulo Frankenstein y engine verificados
 
@@ -51,10 +51,10 @@ description: "Task list for Frankenstein ML Features implementation"
 
 ### Implementation for User Story 1
 
-- [ ] T003 [US1] Modificar _build_temporal_training_data() en backend/eurodreams/ml/train.py: añadir parámetro use_frankenstein: bool = True. Cuando es True, para cada sorteo en el training set llama a compute_frankenstein_features() y concatena los 10 scores al feature vector (al final). Cuando es False, mantiene el comportamiento actual
-- [ ] T004 [US1] Modificar train_temporal_model() en backend/eurodreams/ml/train.py: añadir parámetro use_frankenstein: bool = True que se pasa a _build_temporal_training_data()
-- [ ] T005 [US1] Crear función run_comparison(df, n_jobs=4) en backend/eurodreams/ml/evaluate.py que entrena dos modelos (use_frankenstein=True y False) con la misma semilla, ejecuta walk-forward en ambos, y devuelve ComparisonReport con winner, mean_hits_diff, y ambos WalkForwardReport
-- [ ] T006 [US1] Actualizar predict_combination() en backend/eurodreams/ml/predict.py: en el primer entrenamiento (cuando _needs_retrain es True), ejecuta run_comparison() para entrenar ambos modelos (con/sin features) con la misma semilla. Según el resultado: si el ganador es "frankenstein", guarda el modelo con features; si es "baseline" o "tie", guarda el modelo sin features (comportamiento actual). La comparación solo ocurre una vez y el winner se persiste para no repetirla en cada reentrenamiento
+- [X] T003 [US1] Modificar _build_temporal_training_data() en backend/eurodreams/ml/train.py: añadir parámetro use_frankenstein: bool = True. Cuando es True, para cada sorteo en el training set llama a compute_frankenstein_features() y concatena los 10 scores al feature vector (al final). Cuando es False, mantiene el comportamiento actual
+- [X] T004 [US1] Modificar train_temporal_model() en backend/eurodreams/ml/train.py: añadir parámetro use_frankenstein: bool = True que se pasa a _build_temporal_training_data()
+- [X] T005 [US1] Crear función run_comparison(df, n_jobs=4) en backend/eurodreams/ml/evaluate.py que entrena dos modelos (use_frankenstein=True y False) con la misma semilla, ejecuta walk-forward en ambos, y devuelve ComparisonReport con winner, mean_hits_diff, y ambos WalkForwardReport
+- [X] T006 [US1] Actualizar predict_combination() en backend/eurodreams/ml/predict.py: en el primer entrenamiento (cuando _needs_retrain es True), ejecuta run_comparison() para entrenar ambos modelos (con/sin features) con la misma semilla. Según el resultado: si el ganador es "frankenstein", guarda el modelo con features; si es "baseline" o "tie", guarda el modelo sin features (comportamiento actual). La comparación solo ocurre una vez y el winner se persiste para no repetirla en cada reentrenamiento
 
 **Checkpoint**: User Story 1 complete — modelo comparado y mejor modelo desplegado. User Story 2 integrada: si no mejora, se mantiene el modelo actual.
 
@@ -64,7 +64,7 @@ description: "Task list for Frankenstein ML Features implementation"
 
 **Purpose**: Validación final
 
-- [ ] T007 Validación completa: force_retrain desde el ML Dashboard, verificar que el entrenamiento funciona, que la respuesta de /predict tiene el mismo formato, y que stats/provenance no se ven afectados. Ejecutar run_comparison manualmente y verificar que el reporte muestra métricas coherentes
+- [X] T007 Validación completa: force_retrain desde el ML Dashboard, verificar que el entrenamiento funciona, que la respuesta de /predict tiene el mismo formato, y que stats/provenance no se ven afectados. Ejecutar run_comparison manualmente y verificar que el reporte muestra métricas coherentes
 
 ---
 

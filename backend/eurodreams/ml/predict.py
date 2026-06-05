@@ -5,6 +5,7 @@ Provides:
 - predict_dream(): Predict dream number based on historical frequency
 """
 
+import json
 import os
 import numpy as np
 import pandas as pd
@@ -13,12 +14,18 @@ from typing import Any, Optional
 from eurodreams.data.loader import load_history, DataError
 from eurodreams.ml.persistence import save_model, load_model, load_model_version_info
 from eurodreams.ml.train import train_temporal_model, _get_draw_numbers
-from eurodreams.ml.evaluate import walk_forward_validation
+from eurodreams.ml.evaluate import (
+    walk_forward_validation, ComparisonReport, run_comparison,
+)
 from eurodreams.engine.generator import generate_frankenstein, score_combo, generate_dream
 from eurodreams.engine.weights import calculate_number_weights, weighted_random_number
 
 MODEL_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "temporal_model.pkl"
+)
+
+COMPARISON_RESULT_PATH = os.path.join(
+    os.path.dirname(MODEL_PATH), "comparison_result.json"
 )
 
 
@@ -94,12 +101,42 @@ def predict_combination(
     if _needs_retrain(df_sorted):
         if on_progress:
             on_progress(0, 1)
-        model = train_temporal_model(df_sorted, on_progress=on_progress)
-        save_model(model, MODEL_PATH)
-        if on_progress:
-            print("\n📊 Ejecutando validación walk-forward (paralelizada)...")
-        report = walk_forward_validation(df_sorted, on_progress=on_progress, n_jobs=4)
+
+        # Run comparison to determine which model performs better
+        comparison = run_comparison(df_sorted, n_jobs=4)
+
+        if comparison.winner == "frankenstein":
+            if on_progress:
+                print("\n✅ Frankenstein features improve mean_hits by "
+                      f"{comparison.mean_hits_diff:.4f}. Deploying enriched model.")
+            model = train_temporal_model(df_sorted, on_progress=on_progress,
+                                          use_frankenstein=True)
+            report = comparison.with_frankenstein
+        else:
+            if on_progress:
+                if comparison.winner == "baseline":
+                    print(f"\nℹ️ Frankenstein features do not improve "
+                          f"(diff={comparison.mean_hits_diff:.4f}). Keeping baseline.")
+                else:
+                    print("\nℹ️ Tie. Keeping baseline model.")
+            model = train_temporal_model(df_sorted, on_progress=on_progress,
+                                          use_frankenstein=False)
+            report = comparison.without_frankenstein
+
         save_model((model, report), MODEL_PATH)
+
+        # Persist comparison result so we don't repeat it
+        try:
+            os.makedirs(os.path.dirname(COMPARISON_RESULT_PATH), exist_ok=True)
+            with open(COMPARISON_RESULT_PATH, "w") as f:
+                json.dump({
+                    "winner": comparison.winner,
+                    "mean_hits_diff": comparison.mean_hits_diff,
+                    "with_frankenstein_mean_hits": comparison.with_frankenstein.mean_hits,
+                    "without_frankenstein_mean_hits": comparison.without_frankenstein.mean_hits,
+                }, f, indent=2)
+        except OSError:
+            pass  # best effort
     else:
         try:
             model, report = load_model(MODEL_PATH)  # tuple (model, report)
