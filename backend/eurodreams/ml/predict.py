@@ -206,42 +206,30 @@ def predict_combination(
     proba_list = model.predict_proba(X_pred)  # list of 40 arrays, each shape (1, 2)
     probabilities = np.array([p[0][1] for p in proba_list])  # prob of class 1 per number
 
-    # Select top-N combinations
-    results = []
-    if top_n == 1:
-        top_indices = np.argsort(probabilities)[-6:][::-1]
-        top_nums = sorted(top_indices + 1)
-        confs = [float(probabilities[i]) for i in top_indices]
-        sorted_confs = [float(probabilities[i - 1]) for i in top_nums]
-        results.append({
-            "numbers": top_nums,
-            "confidence": sorted_confs,
-            "method": "temporal",
-        })
-    else:
-        # Generate multiple candidates by sampling
-        candidates = []
-        for _ in range(top_n * 5):  # generate more, keep top
-            nums = set()
-            while len(nums) < 6:
-                r = np.random.random()
-                # Weight by probability
-                cumsum = np.cumsum(probabilities)
-                cumsum = cumsum / cumsum[-1]
-                idx = np.searchsorted(cumsum, r)
-                if 0 <= idx < 40:
-                    nums.add(int(idx + 1))
-            arr = sorted(nums)
-            conf = float(np.mean([probabilities[n - 1] for n in arr]))
-            candidates.append((arr, conf))
+    # Select top-N combinations via sampling + Frankenstein filter
+    # Generate 10 candidates, let the engine filter pick the best one
+    N_SAMPLE = 10
+    candidates = []
+    for _ in range(N_SAMPLE * 5):  # generate more, keep top
+        nums = set()
+        while len(nums) < 6:
+            r = np.random.random()
+            cumsum = np.cumsum(probabilities)
+            cumsum = cumsum / cumsum[-1]
+            idx = np.searchsorted(cumsum, r)
+            if 0 <= idx < 40:
+                nums.add(int(idx + 1))
+        arr = sorted(nums)
+        conf = [float(probabilities[n - 1]) for n in arr]
+        candidates.append({"numbers": arr, "confidence": conf, "method": "temporal"})
 
-        candidates.sort(key=lambda x: -x[1])
-        for arr, conf in candidates[:top_n]:
-            results.append({
-                "numbers": arr,
-                "confidence": [float(probabilities[n - 1]) for n in arr],
-                "method": "temporal",
-            })
+    # Sort by mean confidence, keep top N_SAMPLE
+    candidates.sort(key=lambda c: -float(np.mean(c["confidence"])))
+    results = candidates[:N_SAMPLE]
+
+    # Apply Frankenstein filter: select the best candidate by engine score
+    selected = _apply_frankenstein_filter(results)
+    results = [selected]
 
     return results, report
 
@@ -259,6 +247,43 @@ def _predict_engine(top_n: int = 1) -> list[dict[str, Any]]:
             "total_score": score,
         })
     return results
+
+
+def _apply_frankenstein_filter(candidates: list[dict]) -> dict:
+    """Select the best candidate using Frankenstein engine scores.
+
+    For each candidate, computes score_combo (0-42) and filters by
+    ideal zone (25-35). Selects the candidate with the highest score;
+    in case of tie, the one with the highest mean confidence.
+    If no candidate is in the ideal zone, uses the one with the
+    highest score among all.
+
+    Args:
+        candidates: List of dicts with 'numbers' and 'confidence'.
+
+    Returns:
+        The selected candidate dict.
+    """
+    if not candidates:
+        return candidates[0]
+
+    scored = []
+    for c in candidates:
+        total = score_combo(c["numbers"])
+        mean_conf = float(np.mean(c["confidence"])) if c.get("confidence") else 0.0
+        scored.append((c, total, mean_conf))
+
+    # Filter: ideal zone 25-35
+    ideal = [s for s in scored if 25 <= s[1] <= 35]
+
+    if ideal:
+        # Pick highest score, then highest confidence
+        ideal.sort(key=lambda x: (-x[1], -x[2]))
+        return ideal[0][0]
+    else:
+        # Fallback: highest score among all
+        scored.sort(key=lambda x: (-x[1], -x[2]))
+        return scored[0][0]
 
 
 def predict_dream(df: Optional[pd.DataFrame] = None) -> tuple[int, float]:
