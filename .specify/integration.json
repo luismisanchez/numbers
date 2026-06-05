@@ -1,15 +1,15 @@
 {
-  "version": "0.8.7",
+  "version": "0.9.4",
   "integration_state_schema": 1,
   "installed_integrations": [
-    "gemini"
+    "hermes"
   ],
   "integration_settings": {
-    "gemini": {
+    "hermes": {
       "script": "sh",
-      "invoke_separator": "."
+      "invoke_separator": "-"
     }
   },
-  "integration": "gemini",
-  "default_integration": "gemini"
+  "integration": "hermes",
+  "default_integration": "hermes"
 }

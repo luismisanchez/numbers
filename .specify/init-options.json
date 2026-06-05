@@ -1,9 +1,9 @@
 {
-  "ai": "gemini",
+  "ai": "hermes",
+  "ai_skills": true,
   "branch_numbering": "sequential",
-  "context_file": "GEMINI.md",
   "here": true,
-  "integration": "gemini",
+  "integration": "hermes",
   "script": "sh",
-  "speckit_version": "0.8.7"
+  "speckit_version": "0.9.4"
 }
