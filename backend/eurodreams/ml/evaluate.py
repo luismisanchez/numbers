@@ -240,22 +240,24 @@ def walk_forward_validation(
         for t in range(min_train, n_draws)
     ]
 
-    # Run folds in parallel
-    results = Parallel(n_jobs=n_jobs, verbose=0)(
-        delayed(_run_walk_forward_fold)(args)
-        for args in fold_args
-    )
+    # Run folds in parallel chunks, reporting progress between chunks
+    chunk_size = max(n_jobs * 2, 8)  # ~8 folds per chunk → update every ~2-3s
+    results = []
+    for chunk_start in range(0, len(fold_args), chunk_size):
+        chunk = fold_args[chunk_start:chunk_start + chunk_size]
+        chunk_results = Parallel(n_jobs=n_jobs, verbose=0)(
+            delayed(_run_walk_forward_fold)(args)
+            for args in chunk
+        )
+        results.extend(chunk_results)
+        if on_progress:
+            on_progress(len(results), n_total)
 
     # Unpack results
     hits = [r[0] for r in results]
     baseline_hits_list = [float(r[1]) for r in results]
     actual_scores = [r[2] for r in results]
     predicted_scores = [r[3] for r in results]
-
-    # Report progress (simulate batch updates)
-    if on_progress:
-        for i in range(1, n_total + 1):
-            on_progress(i, n_total)
 
     mean_hits = float(np.mean(hits)) if hits else 0.0
     std_hits = float(np.std(hits)) if hits else 0.0

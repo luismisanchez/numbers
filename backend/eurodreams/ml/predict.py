@@ -98,7 +98,7 @@ def predict_combination(
         save_model(model, MODEL_PATH)
         if on_progress:
             print("\n📊 Ejecutando validación walk-forward (paralelizada)...")
-        report = walk_forward_validation(df_sorted, n_jobs=4)
+        report = walk_forward_validation(df_sorted, on_progress=on_progress, n_jobs=4)
         save_model((model, report), MODEL_PATH)
     else:
         try:
@@ -108,7 +108,7 @@ def predict_combination(
             if on_progress:
                 print("\n📊 Ejecutando validación walk-forward por primera vez...")
             model = load_model(MODEL_PATH)
-            report = walk_forward_validation(df_sorted, n_jobs=4)
+            report = walk_forward_validation(df_sorted, on_progress=on_progress, n_jobs=4)
             save_model((model, report), MODEL_PATH)
 
     # Build features for the next draw using fast vectorized approach
