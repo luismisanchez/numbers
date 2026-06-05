@@ -43,6 +43,10 @@ class MLService:
             self.training_state["progress"] = 0
             self.training_state["total"] = 1
 
+        # Start a timer thread that estimates progress when stalled
+        # (walk-forward runs without callbacks for ~80s)
+        self._start_progress_timer()
+
         def on_progress(cur: int, total: int) -> None:
             with self._lock:
                 self.training_state["progress"] = cur
@@ -64,6 +68,42 @@ class MLService:
             with self._lock:
                 self.training_state["status"] = "error"
                 self.training_state["detail"] = str(e)
+
+    def _start_progress_timer(self, estimated_seconds: int = 90) -> None:
+        """Background thread that estimates walk-forward progress when stalled.
+
+        The walk-forward phase (~80s) doesn't call on_progress, so the
+        progress bar would stall at 99%. This timer detects stalls and
+        advances progress based on elapsed time.
+        """
+        def _tick():
+            stall_start: Optional[float] = None
+            last = (0, 1)
+            while True:
+                with self._lock:
+                    if self.training_state["status"] != "training":
+                        return
+                    cur, total = self.training_state["progress"], self.training_state["total"]
+
+                now = (cur, total)
+                if now == last:
+                    if stall_start is None:
+                        stall_start = time.time()
+                    else:
+                        elapsed = time.time() - stall_start
+                        if elapsed > 3 and total > 1:  # stalled >3s with real total
+                            estimate = int((elapsed / estimated_seconds) * total)
+                            if cur < estimate < total:
+                                with self._lock:
+                                    self.training_state["progress"] = estimate
+                else:
+                    stall_start = None
+                    last = now
+
+                time.sleep(2)
+
+        thread = threading.Thread(target=_tick, daemon=True)
+        thread.start()
 
     def get_or_train_model(self) -> bool:
         """Ensure model is loaded; start async training if needed.

@@ -219,7 +219,7 @@ def walk_forward_validation(
     from sklearn.multioutput import MultiOutputClassifier
     from sklearn.ensemble import RandomForestClassifier
     from eurodreams.engine.generator import score_combo
-    from joblib import Parallel, delayed
+    from sklearn.utils.parallel import Parallel, delayed
 
     df_sorted = df.sort_values("draw_date").reset_index(drop=True)
     min_train = min(50, len(df_sorted) // 2)
@@ -240,18 +240,15 @@ def walk_forward_validation(
         for t in range(min_train, n_draws)
     ]
 
-    # Run folds in parallel chunks, reporting progress between chunks
-    chunk_size = max(n_jobs * 2, 8)  # ~8 folds per chunk → update every ~2-3s
-    results = []
-    for chunk_start in range(0, len(fold_args), chunk_size):
-        chunk = fold_args[chunk_start:chunk_start + chunk_size]
-        chunk_results = Parallel(n_jobs=n_jobs, verbose=0)(
-            delayed(_run_walk_forward_fold)(args)
-            for args in chunk
-        )
-        results.extend(chunk_results)
-        if on_progress:
-            on_progress(len(results), n_total)
+    # Run folds in parallel
+    results = Parallel(n_jobs=n_jobs, verbose=0)(
+        delayed(_run_walk_forward_fold)(args)
+        for args in fold_args
+    )
+
+    # Report progress after completion
+    if on_progress:
+        on_progress(n_total, n_total)
 
     # Unpack results
     hits = [r[0] for r in results]
