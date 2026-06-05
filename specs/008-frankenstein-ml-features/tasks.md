@@ -54,23 +54,9 @@ description: "Task list for Frankenstein ML Features implementation"
 - [ ] T003 [US1] Modificar _build_temporal_training_data() en backend/eurodreams/ml/train.py: añadir parámetro use_frankenstein: bool = True. Cuando es True, para cada sorteo en el training set llama a compute_frankenstein_features() y concatena los 10 scores al feature vector (al final). Cuando es False, mantiene el comportamiento actual
 - [ ] T004 [US1] Modificar train_temporal_model() en backend/eurodreams/ml/train.py: añadir parámetro use_frankenstein: bool = True que se pasa a _build_temporal_training_data()
 - [ ] T005 [US1] Crear función run_comparison(df, n_jobs=4) en backend/eurodreams/ml/evaluate.py que entrena dos modelos (use_frankenstein=True y False) con la misma semilla, ejecuta walk-forward en ambos, y devuelve ComparisonReport con winner, mean_hits_diff, y ambos WalkForwardReport
-- [ ] T006 [US1] Actualizar predict_combination() en backend/eurodreams/ml/predict.py para que en el primer entrenamiento (cuando _needs_retrain es True) ejecute run_comparison() y use el modelo ganador. Si el ganador es "frankenstein", entrena el modelo con features y lo guarda. Si es "baseline" o "tie", entrena sin features (comportamiento actual)
+- [ ] T006 [US1] Actualizar predict_combination() en backend/eurodreams/ml/predict.py: en el primer entrenamiento (cuando _needs_retrain es True), ejecuta run_comparison() para entrenar ambos modelos (con/sin features) con la misma semilla. Según el resultado: si el ganador es "frankenstein", guarda el modelo con features; si es "baseline" o "tie", guarda el modelo sin features (comportamiento actual). La comparación solo ocurre una vez y el winner se persiste para no repetirla en cada reentrenamiento
 
-**Checkpoint**: User Story 1 complete — modelo comparado y mejor modelo desplegado
-
----
-
-## Phase 4: User Story 2 - Mantener modelo si no mejora (Priority: P2)
-
-**Goal**: Si las features no mejoran el modelo, el sistema sigue funcionando exactamente igual que antes
-
-**Independent Test**: Ejecutar comparación cuando las features no mejoran. El modelo final debe ser idéntico al actual (sin features)
-
-### Implementation for User Story 2
-
-- [ ] T007 [US2] Implementar lógica de decisión en predict_combination(): cuando run_comparison() determina que el ganador es "baseline" o "tie", el pipeline entrena el modelo sin features (use_frankenstein=False) y lo guarda. El comportamiento del modelo es idéntico al actual. La comparación solo ocurre una vez (en el primer entrenamiento) y el resultado se persiste para no repetir la comparación en cada reentrenamiento
-
-**Checkpoint**: User Story 2 complete — modelo actual preservado si las features no mejoran
+**Checkpoint**: User Story 1 complete — modelo comparado y mejor modelo desplegado. User Story 2 integrada: si no mejora, se mantiene el modelo actual.
 
 ---
 
@@ -78,7 +64,7 @@ description: "Task list for Frankenstein ML Features implementation"
 
 **Purpose**: Validación final
 
-- [ ] T008 Validación completa: force_retrain desde el ML Dashboard, verificar que el entrenamiento funciona, que la respuesta de /predict tiene el mismo formato, y que stats/provenance no se ven afectados. Ejecutar run_comparison manualmente y verificar que el reporte muestra métricas coherentes
+- [ ] T007 Validación completa: force_retrain desde el ML Dashboard, verificar que el entrenamiento funciona, que la respuesta de /predict tiene el mismo formato, y que stats/provenance no se ven afectados. Ejecutar run_comparison manualmente y verificar que el reporte muestra métricas coherentes
 
 ---
 
@@ -89,7 +75,6 @@ description: "Task list for Frankenstein ML Features implementation"
 - **Setup (Phase 1)**: No dependencies — can start immediately
 - **Foundational (Phase 2)**: Depends on Setup completion
 - **User Story 1 (Phase 3)**: Depends on Foundational — T003+T004 (train.py) y T005 (evaluate.py) pueden ir en paralelo porque son archivos diferentes
-- **User Story 2 (Phase 4)**: Depends on US1 having predict_combination updated
 - **Polish (Phase 5)**: Depends on all user stories complete
 
 ### User Story Dependencies
