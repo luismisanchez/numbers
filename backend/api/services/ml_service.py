@@ -7,13 +7,14 @@ Handles:
 - Auto-detection of new draws in DB (FR-010)
 """
 
+import os
 import threading
 import time
 from typing import Any, Optional
 
 from eurodreams.data.loader import load_history, DataError
 from eurodreams.ml.predict import (
-    predict_combination, predict_dream, _get_provenance_info,
+    MODEL_PATH, predict_combination, predict_dream, _get_provenance_info,
 )
 from eurodreams.ml.evaluate import WalkForwardReport
 from eurodreams.data.loader import summary_statistics
@@ -135,6 +136,9 @@ class MLService:
     def force_retrain(self) -> bool:
         """Force model retrain: invalidate cache and start async training.
 
+        Deletes the cached .pkl file on disk so predict_combination
+        cannot reload it and must actually train from scratch.
+
         Returns:
             True if training was started, False if already training.
         """
@@ -148,6 +152,13 @@ class MLService:
             self.training_state["progress"] = 0
             self.training_state["total"] = 0
             self.training_state["detail"] = None
+
+        # Delete the .pkl on disk so _needs_retrain() returns True
+        try:
+            if os.path.exists(MODEL_PATH):
+                os.remove(MODEL_PATH)
+        except OSError:
+            pass  # best effort — training will still run if file gone
 
         thread = threading.Thread(target=self._train_in_background, daemon=True)
         thread.start()
