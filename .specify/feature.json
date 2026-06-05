@@ -1,1 +1,3 @@
-{"feature_directory": "specs/003-python-ml-backend"}
+{
+  "feature_directory": "specs/004-temporal-ml-predict"
+}
